@@ -58,9 +58,9 @@
 .carousel .carousel-slide .carousel-slide-content {
   z-index: 1;
   margin: 68px;
-  padding: 16px;
+  padding: var(--space-4);
   color: white;
-  background-color: rgb(19 19 19 / 75%);
+  background-color: var(--carousel-overlay-color);
   position: relative;
   width: var(--slide-content-width, auto);
 }
@@ -70,8 +70,8 @@
   flex-wrap: nowrap;
   justify-content: center;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--space-2);
+  padding: var(--space-2-5) var(--space-3);
   line-height: 0;
 }
 
@@ -81,14 +81,14 @@
   margin: 0;
   border: 0;
   padding: 0;
-  border-radius: 50%;
-  background-color: #aab6c2;
-  transition: width 0.2s, background-color 0.2s;
+  border-radius: var(--radius-circle);
+  background-color: var(--carousel-indicator-color);
+  transition: width var(--duration-standard) var(--easing-standard), background-color var(--duration-standard) var(--easing-standard);
 }
 
 .carousel .carousel-slide-indicator button[aria-current='true'] {
   width: 24px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background-color: var(--navy-color);
 }
 
@@ -120,18 +120,18 @@
   width: 44px;
   height: 44px;
   margin: 0;
-  border: 1px solid rgb(255 255 255 / 80%);
-  border-radius: 50%;
+  border: 1px solid var(--overlay-border-color);
+  border-radius: var(--radius-circle);
   padding: 0;
-  background-color: rgb(255 255 255 / 90%);
-  box-shadow: 0 2px 8px rgb(19 19 19 / 20%);
+  background-color: var(--overlay-surface-color);
+  box-shadow: var(--shadow-control);
   color: var(--navy-color);
-  transition: background-color 0.2s, transform 0.2s;
+  transition: background-color var(--duration-standard) var(--easing-standard), transform var(--duration-standard) var(--easing-standard);
 }
 
 .carousel .carousel-navigation-buttons button:hover,
 .carousel .carousel-navigation-buttons button:focus-visible {
-  background-color: #fff;
+  background-color: var(--background-color);
   transform: scale(1.05);
 }
 

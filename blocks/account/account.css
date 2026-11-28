@@ -1,21 +1,21 @@
 .account {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 8px 0 48px;
+  padding: var(--space-2) 0 var(--space-12);
 }
 
 .account .account-layout {
   display: grid;
   grid-template-columns: 80px minmax(0, 1fr);
   align-items: start;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .account .account-tabs {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .account .account-tab {
@@ -24,15 +24,15 @@
   min-height: 29px;
   grid-template-columns: 16px minmax(0, 1fr);
   align-items: center;
-  gap: 5px;
-  padding: 4px 3px;
+  gap: var(--space-1-25);
+  padding: var(--space-1) var(--space-0-75);
   border: 0;
   border-left: 2px solid transparent;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-color);
   font: inherit;
-  font-size: 9px;
+  font-size: var(--font-size-caption);
   text-align: left;
   cursor: pointer;
 }
@@ -45,7 +45,7 @@
 
 .account .account-tab[aria-selected='true'] {
   border-left-color: var(--link-color);
-  background: #e8f4fb;
+  background: var(--info-surface-color);
   color: var(--navy-color);
 }
 
@@ -61,15 +61,15 @@
 .account .account-panel {
   min-width: 0;
   min-height: 210px;
-  padding: 8px;
+  padding: var(--space-2);
   border: 1px solid var(--border-color);
-  border-radius: 5px;
+  border-radius: var(--radius-card);
   background: var(--background-color);
 }
 
 .account .account-panel-title {
-  margin: 0 0 10px;
-  font-size: 12px;
+  margin: 0 0 var(--space-2-5);
+  font-size: var(--font-size-compact);
   line-height: 1.25;
 }
 
@@ -77,10 +77,10 @@
   position: relative;
   width: 46px;
   height: 46px;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-2-5);
   overflow: hidden;
-  border-radius: 50%;
-  background: #e9edf1;
+  border-radius: var(--radius-circle);
+  background: var(--avatar-surface-color);
 }
 
 .account .account-avatar-head {
@@ -89,8 +89,8 @@
   left: 17px;
   width: 12px;
   height: 12px;
-  border-radius: 50%;
-  background: #bac3cc;
+  border-radius: var(--radius-circle);
+  background: var(--avatar-detail-color);
 }
 
 .account .account-avatar-body {
@@ -100,12 +100,12 @@
   width: 28px;
   height: 24px;
   border-radius: 50% 50% 0 0;
-  background: #bac3cc;
+  background: var(--avatar-detail-color);
 }
 
 .account .account-profile-form {
   display: grid;
-  gap: 7px;
+  gap: var(--space-1-75);
 }
 
 .account .account-field {
@@ -126,13 +126,13 @@
   width: 100%;
   min-width: 0;
   height: 23px;
-  padding: 3px 5px;
+  padding: var(--space-0-75) var(--space-1-25);
   border: 1px solid var(--border-color);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: var(--background-color);
   color: var(--text-color);
   font: inherit;
-  font-size: 9px;
+  font-size: var(--font-size-caption);
 }
 
 .account .account-field input:focus-visible {
@@ -143,11 +143,11 @@
 .account .account-save {
   min-height: 25px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: var(--navy-color);
   color: var(--background-color);
   font: inherit;
-  font-size: 9px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   cursor: pointer;
 }
@@ -163,29 +163,29 @@
 
 .account .account-status,
 .account .account-empty {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--muted-color);
-  font-size: 9px;
+  font-size: var(--font-size-caption);
 }
 
 .account .account-error {
   margin: 0;
-  color: #b42318;
+  color: var(--error-color);
   font-size: var(--body-font-size-xs);
 }
 
 .account .account-order-list,
 .account .account-address-list {
   display: grid;
-  gap: 9px;
+  gap: var(--space-2-25);
 }
 
 .account .account-order,
 .account .account-address-card {
   min-width: 0;
-  padding: 8px;
+  padding: var(--space-2);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: var(--surface-color);
 }
 
@@ -193,15 +193,15 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 6px;
+  gap: var(--space-2);
+  padding-bottom: var(--space-1-5);
   border-bottom: 1px solid var(--border-color);
-  font-size: 9px;
+  font-size: var(--font-size-caption);
 }
 
 .account .account-order-info {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .account .account-order-info span,
@@ -222,8 +222,8 @@
   min-width: 0;
   grid-template-columns: 38px minmax(0, 1fr);
   align-items: center;
-  gap: 7px;
-  padding: 7px 0;
+  gap: var(--space-1-75);
+  padding: var(--space-1-75) 0;
   border-bottom: 1px solid var(--border-color);
 }
 
@@ -234,7 +234,7 @@
 .account .account-product-image {
   display: block;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: var(--light-color);
 }
 
@@ -248,8 +248,8 @@
 .account .account-product-details {
   display: grid;
   min-width: 0;
-  gap: 2px;
-  font-size: 9px;
+  gap: var(--space-0-5);
+  font-size: var(--font-size-caption);
 }
 
 .account .account-product-title {
@@ -270,20 +270,20 @@
 }
 
 .account .account-product-price {
-  font-size: 9px;
+  font-size: var(--font-size-caption);
 }
 
 .account .account-product-remove {
   min-height: 24px;
   grid-column: 2;
   justify-self: start;
-  padding: 3px 7px;
+  padding: var(--space-0-75) var(--space-1-75);
   border: 1px solid var(--border-color);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: var(--background-color);
   color: var(--text-color);
   font: inherit;
-  font-size: 9px;
+  font-size: var(--font-size-caption);
   cursor: pointer;
 }
 
@@ -299,37 +299,37 @@
 .account .account-order-total {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  margin: 7px 0 0;
-  font-size: 10px;
+  gap: var(--space-2);
+  margin: var(--space-1-75) 0 0;
+  font-size: var(--font-size-small);
 }
 
 .account .account-address-name {
-  margin: 0 0 5px;
-  font-size: 11px;
+  margin: 0 0 var(--space-1-25);
+  font-size: var(--font-size-badge);
 }
 
 .account .account-address-card p {
-  margin: 2px 0;
-  font-size: 9px;
+  margin: var(--space-0-5) 0;
+  font-size: var(--font-size-caption);
   overflow-wrap: anywhere;
 }
 
 @media (width >= 640px) {
   .account {
-    padding: 12px 0 56px;
+    padding: var(--space-3) 0 var(--space-14);
   }
 
   .account .account-layout {
     grid-template-columns: 190px minmax(0, 1fr);
-    gap: 16px;
+    gap: var(--space-4);
   }
 
   .account .account-tab {
     min-height: 38px;
     grid-template-columns: 18px minmax(0, 1fr);
-    gap: 8px;
-    padding: 7px 8px;
+    gap: var(--space-2);
+    padding: var(--space-1-75) var(--space-2);
     font-size: var(--body-font-size-s);
   }
 
@@ -340,18 +340,18 @@
 
   .account .account-panel {
     min-height: 260px;
-    padding: 18px;
+    padding: var(--space-4-5);
   }
 
   .account .account-panel-title {
-    margin-bottom: 14px;
+    margin-bottom: var(--space-3-5);
     font-size: var(--heading-font-size-s);
   }
 
   .account .account-avatar {
     width: 64px;
     height: 64px;
-    margin-bottom: 14px;
+    margin-bottom: var(--space-3-5);
   }
 
   .account .account-avatar-head {
@@ -369,12 +369,12 @@
 
   .account .account-profile-form {
     max-width: 420px;
-    gap: 10px;
+    gap: var(--space-2-5);
   }
 
   .account .account-field input {
     height: 38px;
-    padding: 7px 10px;
+    padding: var(--space-1-75) var(--space-2-5);
     font-size: var(--body-font-size-s);
   }
 
@@ -390,7 +390,7 @@
 
   .account .account-order,
   .account .account-address-card {
-    padding: 12px;
+    padding: var(--space-3);
   }
 
   .account .account-order-heading,
@@ -401,14 +401,14 @@
 
   .account .account-product-row {
     grid-template-columns: 56px minmax(0, 1fr) auto;
-    gap: 12px;
-    padding: 10px 0;
+    gap: var(--space-3);
+    padding: var(--space-2-5) 0;
   }
 
   .account .account-product-remove {
     grid-column: auto;
     min-height: 32px;
-    padding: 5px 10px;
+    padding: var(--space-1-25) var(--space-2-5);
     font-size: var(--body-font-size-xs);
   }
 

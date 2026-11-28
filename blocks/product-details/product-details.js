@@ -100,10 +100,6 @@ function getProductImages(product, assetBaseUrl) {
   return images.length ? images : [PRODUCT_PLACEHOLDER];
 }
 
-function getProductImage(product, assetBaseUrl) {
-  return getProductImages(product, assetBaseUrl)[0];
-}
-
 function setProductImage(image, imageUrl, alt) {
   const placeholderUrl = new URL(PRODUCT_PLACEHOLDER, window.location.origin).href;
   image.alt = alt;
@@ -245,6 +241,35 @@ function addToCart(product, quantity, status, size = '') {
     console.error('Unable to add product to cart.', error);
     status.textContent = `Unable to add ${product.title} to cart.`;
   }
+}
+
+function startImageCarouselOnHover(card, image, imageUrls, title) {
+  if (imageUrls.length < 2) return;
+
+  let currentIndex = 0;
+  let carouselTimer;
+  const stopCarousel = () => {
+    window.clearInterval(carouselTimer);
+    carouselTimer = undefined;
+    currentIndex = 0;
+    image.src = imageUrls[currentIndex];
+    image.alt = title;
+  };
+
+  card.addEventListener('mouseenter', () => {
+    if (carouselTimer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    carouselTimer = window.setInterval(() => {
+      if (!card.isConnected) {
+        window.clearInterval(carouselTimer);
+        carouselTimer = undefined;
+        return;
+      }
+      currentIndex = (currentIndex + 1) % imageUrls.length;
+      image.src = imageUrls[currentIndex];
+      image.alt = `${title}, image ${currentIndex + 1} of ${imageUrls.length}`;
+    }, 1400);
+  });
+  card.addEventListener('mouseleave', stopCarousel);
 }
 
 function createProductLink(product, imageUrl) {
@@ -465,11 +490,11 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl) {
   const relatedGrid = createElement('div', 'related-grid');
   relatedProducts.forEach((relatedProduct) => {
     const article = createElement('article', 'related-card');
-    const relatedImage = getProductImage(relatedProduct, assetBaseUrl);
-    article.append(createProductLink(
-      relatedProduct,
-      relatedImage,
-    ));
+    const relatedImages = getProductImages(relatedProduct, assetBaseUrl);
+    const relatedLink = createProductLink(relatedProduct, relatedImages[0]);
+    const relatedImage = relatedLink.querySelector('img');
+    startImageCarouselOnHover(article, relatedImage, relatedImages, relatedProduct.title);
+    article.append(relatedLink);
     const relatedSizes = getProductSizeOptions(relatedProduct);
     const actions = createElement('div', 'related-card-actions');
     const relatedAddButton = createElement('button', 'related-add-cart', 'Add to Cart');
@@ -512,7 +537,7 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl) {
       try {
         const isSaved = toggleWishlist({
           ...relatedProduct,
-          image: relatedImage,
+          image: relatedImages[0],
         });
         updateRelatedWishlistButton(isSaved);
         relatedWishlistStatus.textContent = isSaved

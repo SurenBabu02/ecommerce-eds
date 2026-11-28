@@ -109,7 +109,36 @@ function addToCart(product, cartStatus) {
   }
 }
 
-function createProductCard(product, imagePath, cartStatus) {
+function startImageCarouselOnHover(card, image, imagePaths, title) {
+  if (imagePaths.length < 2) return;
+
+  let currentIndex = 0;
+  let carouselTimer;
+  const stopCarousel = () => {
+    window.clearInterval(carouselTimer);
+    carouselTimer = undefined;
+    currentIndex = 0;
+    image.src = imagePaths[currentIndex];
+    image.alt = title;
+  };
+
+  card.addEventListener('mouseenter', () => {
+    if (carouselTimer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    carouselTimer = window.setInterval(() => {
+      if (!card.isConnected) {
+        window.clearInterval(carouselTimer);
+        carouselTimer = undefined;
+        return;
+      }
+      currentIndex = (currentIndex + 1) % imagePaths.length;
+      image.src = imagePaths[currentIndex];
+      image.alt = `${title}, image ${currentIndex + 1} of ${imagePaths.length}`;
+    }, 1400);
+  });
+  card.addEventListener('mouseleave', stopCarousel);
+}
+
+function createProductCard(product, fallbackImagePath, cartStatus) {
   const item = createElement('li', 'product-listing-item');
   const card = createElement('article', 'product-listing-card');
   const detailUrl = `/pages/product-details?productId=${encodeURIComponent(product.id)}`
@@ -118,10 +147,13 @@ function createProductCard(product, imagePath, cartStatus) {
   productLink.href = detailUrl;
   const imageWrapper = createElement('div', 'product-listing-image');
   const image = document.createElement('img');
-  image.src = imagePath;
+  const imagePaths = product.images.length ? product.images : [fallbackImagePath];
+  const [firstImagePath] = imagePaths;
+  image.src = firstImagePath;
   image.alt = product.name;
   image.loading = 'lazy';
   imageWrapper.append(image);
+  startImageCarouselOnHover(card, image, imagePaths, product.name);
 
   const details = createElement('div', 'product-listing-details');
   const name = createElement('h2', 'product-listing-name', product.name);
@@ -160,7 +192,7 @@ function createProductCard(product, imagePath, cartStatus) {
       const isSaved = toggleWishlist({
         ...product,
         title: product.name,
-        image: imagePath,
+        image: imagePaths[0],
       });
       updateWishlistButton(isSaved);
       wishlistStatus.textContent = isSaved
@@ -285,7 +317,17 @@ async function fetchAllSheetProducts(sheetUrl, assetBaseUrl) {
     const featured = row.featured === undefined || row.featured === ''
       ? index + 1
       : Number(row.featured);
-    const imagePath = String(row.image || '').trim();
+    const imageFields = Object.entries(row)
+      .filter(([field]) => /^image\d*$/i.test(field))
+      .sort(([fieldA], [fieldB]) => {
+        const orderA = Number(fieldA.match(/\d+$/)?.[0] || 1);
+        const orderB = Number(fieldB.match(/\d+$/)?.[0] || 1);
+        return orderA - orderB;
+      });
+    const images = [...new Set(imageFields
+      .map(([, value]) => String(value || '').trim())
+      .filter(Boolean)
+      .map((imagePath) => new URL(imagePath, assetBaseUrl).href))];
 
     if (!id || !categorySlug || !name || !brand || !category
       || !Number.isFinite(price) || price < 0 || !Number.isFinite(featured)) {
@@ -303,7 +345,8 @@ async function fetchAllSheetProducts(sheetUrl, assetBaseUrl) {
       category,
       price,
       featured,
-      image: imagePath ? new URL(imagePath, assetBaseUrl).href : '',
+      images,
+      image: images[0] || '',
     };
   });
 }
@@ -377,7 +420,7 @@ function buildPage(category, catalogue, block) {
   const layout = createElement('div', 'product-listing-layout');
   const filters = createElement('aside', 'product-listing-filters');
   filters.setAttribute('aria-label', 'Filter products');
-  filters.append(createElement('h2', 'product-listing-filters-title', 'Filter By'));
+  filters.append(createElement('h1', 'product-listing-filters-title', 'Filter By'));
   const filterCategories = category.searchTerm
     ? [...new Set(category.products.map((product) => product.categorySlug))]
       .map((slug) => ({

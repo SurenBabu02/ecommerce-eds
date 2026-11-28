@@ -10,9 +10,9 @@
   flex-direction: column;
   justify-content: center;
   min-height: 260px;
-  padding: 32px 20px;
+  padding: var(--space-8) var(--space-5);
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background-color: var(--navy-color);
   color: var(--background-color);
 }
@@ -20,7 +20,7 @@
 .hero::after {
   position: absolute;
   z-index: 1;
-  background: linear-gradient(90deg, rgb(20 37 53 / 78%), rgb(20 37 53 / 12%));
+  background: linear-gradient(90deg, var(--hero-overlay-strong-color), var(--hero-overlay-soft-color));
   content: '';
   inset: 0;
   pointer-events: none;
@@ -58,13 +58,13 @@
 }
 
 .hero .button-wrapper {
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 
 .hero.promotion {
   min-height: 120px;
-  padding: 20px;
-  background-color: #e5f1fb;
+  padding: var(--space-5);
+  background-color: var(--hero-surface-color);
   color: var(--navy-color);
 }
 
@@ -81,18 +81,18 @@
 @media (width >= 768px) {
   .hero {
     min-height: 320px;
-    padding: 40px 32px;
+    padding: var(--space-10) var(--space-8);
   }
 
   .hero.promotion {
     min-height: 140px;
-    padding: 24px 32px;
+    padding: var(--space-6) var(--space-8);
   }
 }
 
 @media (width >= 1100px) {
   .hero {
     min-height: 360px;
-    padding: 48px;
+    padding: var(--space-12);
   }
 }

@@ -29,10 +29,38 @@
   --link-color: #2874c6;
   --link-hover-color: #1b5794;
   --success-color: #168a54;
+  --error-color: #b42318;
+  --warning-color: #f6b800;
+  --accent-color: #ff3864;
+  --info-surface-color: #e8f4fb;
+  --avatar-surface-color: #e9edf1;
+  --avatar-detail-color: #bac3cc;
+  --footer-foreground-color: #dce5ed;
+  --neutral-surface-color: #f4f4f5;
+  --neutral-muted-color: #707487;
+  --neutral-text-color: #777;
+  --carousel-indicator-color: #aab6c2;
+  --hero-surface-color: #e5f1fb;
+  --border-strong-color: #c5cbd2;
+  --carousel-overlay-color: rgb(19 19 19 / 75%);
+  --overlay-border-color: rgb(255 255 255 / 80%);
+  --overlay-surface-color: rgb(255 255 255 / 90%);
+  --hero-overlay-strong-color: rgb(20 37 53 / 78%);
+  --hero-overlay-soft-color: rgb(20 37 53 / 12%);
 
   /* fonts */
   --body-font-family: roboto, roboto-fallback, sans-serif;
   --heading-font-family: roboto-condensed, roboto-condensed-fallback, sans-serif;
+  --font-size-micro: 6px;
+  --font-size-tiny: 8px;
+  --font-size-caption: 9px;
+  --font-size-small: 10px;
+  --font-size-badge: 11px;
+  --font-size-compact: 12px;
+  --font-size-desktop-body: 15px;
+  --font-size-standard: 16px;
+  --font-size-brand: 20px;
+  --font-size-icon: 26px;
 
   /* body sizes */
   --body-font-size-m: 16px;
@@ -46,6 +74,53 @@
   --heading-font-size-m: 22px;
   --heading-font-size-s: 18px;
   --heading-font-size-xs: 16px;
+
+  /* spacing */
+  --space-0-5: 2px;
+  --space-0-75: 3px;
+  --space-1: 4px;
+  --space-1-25: 5px;
+  --space-1-5: 6px;
+  --space-1-75: 7px;
+  --space-2: 8px;
+  --space-2-25: 9px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-3-5: 14px;
+  --space-4: 16px;
+  --space-4-5: 18px;
+  --space-5: 20px;
+  --space-5-5: 22px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-14: 56px;
+
+  /* shape */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-control: 4px;
+  --radius-card: 5px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-circle: 50%;
+  --radius-pill: 999px;
+
+  /* elevation */
+  --shadow-card: 0 2px 6px rgb(23 43 62 / 8%);
+  --shadow-card-hover: 0 8px 18px rgb(23 43 62 / 16%);
+  --shadow-control: 0 2px 8px rgb(19 19 19 / 20%);
+  --shadow-dropdown: 0 8px 20px rgb(23 43 62 / 12%);
+  --scrim-color: rgb(29 44 59 / 45%);
+
+  /* motion */
+  --duration-fast: 160ms;
+  --duration-base: 180ms;
+  --duration-standard: 200ms;
+  --easing-standard: ease;
 
   /* nav height */
   --nav-height: 64px;
@@ -132,7 +207,7 @@ h6 {
   font-family: var(--heading-font-family);
   font-weight: 600;
   line-height: 1.25;
-  scroll-margin: 40px;
+  scroll-margin: var(--space-10);
 }
 
 h1 { font-size: var(--heading-font-size-xxl); }
@@ -158,15 +233,15 @@ pre {
 }
 
 pre {
-  padding: 16px;
-  border-radius: 8px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
   background-color: var(--light-color);
   overflow-x: auto;
   white-space: pre;
 }
 
 main > div {
-  margin: 40px 16px;
+  margin: var(--space-10) var(--space-4);
 }
 
 input,
@@ -189,7 +264,7 @@ a:hover {
 }
 
 .ecommerce-breadcrumb {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--muted-color);
   font-size: var(--body-font-size-xs);
   line-height: 1.4;
@@ -199,7 +274,7 @@ a:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -213,7 +288,7 @@ a:hover {
 }
 
 .ecommerce-breadcrumb li:not(:last-child)::after {
-  margin-left: 6px;
+  margin-left: var(--space-1-5);
   color: var(--muted-color);
   content: "›";
 }
@@ -234,7 +309,7 @@ a:hover {
 
 /* buttons */
 p.button-wrapper {
-  margin: 12px 0;
+  margin: var(--space-3) 0;
 }
 
 a.button:any-link,
@@ -246,7 +321,7 @@ button.button {
   max-width: 100%;
   margin: 0;
   border: 2px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 0.65em 1em;
   font: inherit;
   font-weight: 500;
@@ -364,13 +439,13 @@ main img {
 
 /* sections */
 main > .section {
-  margin: 32px 0;
+  margin: var(--space-8) 0;
 }
 
 main > .section > div {
   max-width: 1280px;
   margin: auto;
-  padding: 0 16px;
+  padding: 0 var(--space-4);
 }
 
 main > .section:first-of-type {
@@ -379,13 +454,13 @@ main > .section:first-of-type {
 
 @media (width >= 768px) {
   main > .section > div {
-    padding: 0 24px;
+    padding: 0 var(--space-6);
   }
 }
 
 @media (width >= 1200px) {
   main > .section > div {
-    padding: 0 32px;
+    padding: 0 var(--space-8);
   }
 }
 
@@ -394,5 +469,5 @@ main .section.light,
 main .section.highlight {
   background-color: var(--surface-color);
   margin: 0;
-  padding: 32px 0;
+  padding: var(--space-8) 0;
 }
