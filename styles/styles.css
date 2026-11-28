@@ -92,11 +92,23 @@ body {
 }
 
 body.appear {
-  display: block;
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+
+body.appear > main {
+  flex: 1 0 auto;
 }
 
 header {
   height: var(--nav-height);
+}
+
+body.appear > header,
+body.appear > footer {
+  flex: 0 0 auto;
 }
 
 header .header,
@@ -174,6 +186,50 @@ a:any-link {
 a:hover {
   color: var(--link-hover-color);
   text-decoration: underline;
+}
+
+.ecommerce-breadcrumb {
+  margin: 0 0 12px;
+  color: var(--muted-color);
+  font-size: var(--body-font-size-xs);
+  line-height: 1.4;
+}
+
+.ecommerce-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ecommerce-breadcrumb li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.ecommerce-breadcrumb li:not(:last-child)::after {
+  margin-left: 6px;
+  color: var(--muted-color);
+  content: "›";
+}
+
+.ecommerce-breadcrumb a {
+  color: var(--text-color);
+  text-decoration: none;
+}
+
+.ecommerce-breadcrumb a:hover {
+  color: var(--link-color);
+  text-decoration: underline;
+}
+
+.ecommerce-breadcrumb [aria-current="page"] {
+  color: var(--muted-color);
 }
 
 /* buttons */

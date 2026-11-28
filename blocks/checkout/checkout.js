@@ -1,6 +1,7 @@
 import { clearCart, readCart } from '../../scripts/cart.js';
 import { recordOrder } from '../../scripts/account.js';
 import fetchProductsByIds from '../../scripts/product-data.js';
+import { createBreadcrumb, updatePageBreadcrumb } from '../../scripts/breadcrumb.js';
 
 const PRODUCT_PLACEHOLDER = '/blocks/product-listing/images/product-placeholder.svg';
 const SHIPPING_PRICES = {
@@ -156,13 +157,8 @@ function createPaymentOptions(disabled) {
 function renderCheckout(block, cart, productMap) {
   const items = Object.values(cart);
   const page = createElement('div', 'checkout-page');
-  const breadcrumb = createElement('nav', 'checkout-breadcrumb');
-  breadcrumb.setAttribute('aria-label', 'Breadcrumb');
-  const homeLink = createElement('a', '', 'Home');
-  homeLink.href = '/';
-  const currentPage = createElement('span', '', 'Checkout');
-  currentPage.setAttribute('aria-current', 'page');
-  breadcrumb.append(homeLink, document.createTextNode('›'), currentPage);
+  const breadcrumb = createBreadcrumb([{ label: 'Home', href: '/' }, { label: 'Checkout' }]);
+  if (!updatePageBreadcrumb(block, breadcrumb)) page.append(breadcrumb);
 
   const title = createElement('h1', 'checkout-title', 'Checkout');
   const form = document.createElement('form');
@@ -288,7 +284,7 @@ function renderCheckout(block, cart, productMap) {
 
   layout.append(details, summary);
   form.append(layout, status, placeOrder);
-  page.append(breadcrumb, title, form);
+  page.append(title, form);
   block.replaceChildren(page);
 }
 

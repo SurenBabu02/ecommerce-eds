@@ -7,25 +7,17 @@ import {
   saveProfile,
   toggleWishlist,
 } from '../../scripts/account.js';
+import { createBreadcrumb, updatePageBreadcrumb } from '../../scripts/breadcrumb.js';
 
 const PRODUCT_PLACEHOLDER = '/blocks/product-listing/images/product-placeholder.svg';
-const ACCOUNT_TABS = [
-  ['profile', 'Profile'],
-  ['orders', 'My Orders'],
-  ['wishlist', 'Wishlist'],
-  ['addresses', 'Addresses'],
-  ['settings', 'Account Settings'],
-  ['signout', 'Sign Out'],
-];
-
-const TAB_PATHS = {
-  profile: ['M20 21a8 8 0 0 0-16 0', 'M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'],
-  orders: ['M6 3h12v18l-3-2-3 2-3-2-3 2V3Z', 'M9 8h6', 'M9 12h6'],
-  wishlist: ['M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z'],
-  addresses: ['M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z', 'M12 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z'],
-  settings: ['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z', 'm19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z'],
-  signout: ['M10 17l5-5-5-5', 'M15 12H3', 'M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7'],
-};
+const SUPPORTED_ACCOUNT_TAB_KEYS = new Set([
+  'profile',
+  'orders',
+  'wishlist',
+  'addresses',
+  'settings',
+  'signout',
+]);
 
 function createElement(tagName, className, text) {
   const element = document.createElement(tagName);
@@ -50,17 +42,79 @@ function formatDate(date) {
   }).format(new Date(date));
 }
 
-function createIcon(name) {
-  const namespace = 'http://www.w3.org/2000/svg';
-  const icon = document.createElementNS(namespace, 'svg');
-  icon.setAttribute('viewBox', '0 0 24 24');
-  icon.setAttribute('aria-hidden', 'true');
-  icon.setAttribute('focusable', 'false');
-  TAB_PATHS[name].forEach((data) => {
-    const path = document.createElementNS(namespace, 'path');
-    path.setAttribute('d', data);
-    icon.append(path);
+function reportInvalidAccountTab(reason) {
+  // eslint-disable-next-line no-console
+  console.warn(`Ignoring invalid account tab authoring: ${reason}`);
+}
+
+function getAccountTabs(block) {
+  const authoredTabs = [];
+  const seenKeys = new Set();
+
+  [...block.children].forEach((row) => {
+    const cells = [...row.children];
+    if (cells.length < 2) return;
+
+    const key = cells[0].textContent.trim().toLowerCase();
+    const label = cells[1].textContent.trim();
+    const iconCell = cells[2];
+    const iconImage = iconCell?.querySelector('img');
+    const iconLink = iconCell?.querySelector('a[href]');
+    if (!key && !label && !iconImage && !iconLink) return;
+    if (['key', 'tab key', 'tab'].includes(key)
+      && ['label', 'tab name', 'name'].includes(label.toLowerCase())) return;
+    if (!SUPPORTED_ACCOUNT_TAB_KEYS.has(key)) {
+      reportInvalidAccountTab(`"${key || 'missing key'}" is not a supported tab key.`);
+      return;
+    }
+    if (!label) {
+      reportInvalidAccountTab(`the "${key}" tab is missing its label.`);
+      return;
+    }
+    if (seenKeys.has(key)) {
+      reportInvalidAccountTab(`"${key}" is authored more than once.`);
+      return;
+    }
+
+    let iconSrc;
+    const imagePath = iconImage?.getAttribute('src')?.trim()
+      || iconLink?.getAttribute('href')?.trim();
+    if (imagePath) {
+      try {
+        const iconUrl = new URL(imagePath, window.location.href);
+        if (!['http:', 'https:'].includes(iconUrl.protocol)) {
+          reportInvalidAccountTab(`the icon for "${key}" must use HTTP or HTTPS.`);
+        } else {
+          iconSrc = iconUrl.href;
+        }
+      } catch {
+        reportInvalidAccountTab(`the icon URL for "${key}" is invalid.`);
+      }
+    }
+
+    seenKeys.add(key);
+    authoredTabs.push({
+      key,
+      label,
+      iconSrc,
+    });
   });
+
+  return authoredTabs;
+}
+
+function createAccountTabIcon(tab) {
+  if (!tab.iconSrc) return null;
+
+  const icon = document.createElement('img');
+  icon.src = tab.iconSrc;
+  icon.alt = '';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.addEventListener('error', () => {
+    // eslint-disable-next-line no-console
+    console.warn(`Unable to load the authored icon for account tab "${tab.key}".`);
+    icon.remove();
+  }, { once: true });
   return icon;
 }
 
@@ -269,14 +323,21 @@ function renderAddresses(panel) {
 }
 
 export default function decorate(block) {
+  const accountTabs = getAccountTabs(block);
+  if (!accountTabs.length) {
+    const message = createElement(
+      'p',
+      'account-error',
+      'No valid account tabs are configured. Add at least one valid tab row in Document Authoring.',
+    );
+    message.setAttribute('role', 'alert');
+    block.replaceChildren(message);
+    return;
+  }
+
   const page = createElement('div', 'account-page');
-  const breadcrumb = createElement('nav', 'account-breadcrumb');
-  breadcrumb.setAttribute('aria-label', 'Breadcrumb');
-  const homeLink = createElement('a', '', 'Home');
-  homeLink.href = '/';
-  const currentPage = createElement('span', '', 'My Account');
-  currentPage.setAttribute('aria-current', 'page');
-  breadcrumb.append(homeLink, document.createTextNode('›'), currentPage);
+  const breadcrumb = createBreadcrumb([{ label: 'Home', href: '/' }, { label: 'My Account' }]);
+  if (!updatePageBreadcrumb(block, breadcrumb)) page.append(breadcrumb);
 
   const layout = createElement('div', 'account-layout');
   const tabList = createElement('nav', 'account-tabs');
@@ -287,7 +348,7 @@ export default function decorate(block) {
   panel.id = 'account-panel';
   panel.setAttribute('role', 'tabpanel');
   panel.setAttribute('tabindex', '0');
-  let activeTab = 'profile';
+  let activeTab = accountTabs[0].key;
   function renderActiveTab() {
     panel.setAttribute('aria-labelledby', `account-tab-${activeTab}`);
     try {
@@ -305,7 +366,8 @@ export default function decorate(block) {
     }
   }
 
-  const tabs = ACCOUNT_TABS.map(([key, label]) => {
+  const tabs = accountTabs.map((tab) => {
+    const { key, label } = tab;
     const button = createElement('button', 'account-tab');
     button.type = 'button';
     button.id = `account-tab-${key}`;
@@ -313,13 +375,15 @@ export default function decorate(block) {
     button.setAttribute('aria-controls', panel.id);
     button.setAttribute('aria-selected', String(key === activeTab));
     button.tabIndex = key === activeTab ? 0 : -1;
-    button.append(createIcon(key), createElement('span', 'account-tab-label', label));
+    const icon = createAccountTabIcon(tab);
+    if (icon) button.append(icon);
+    button.append(createElement('span', 'account-tab-label', label));
     button.addEventListener('click', () => {
       activeTab = key;
-      tabs.forEach((tab) => {
-        const selected = tab === button;
-        tab.setAttribute('aria-selected', String(selected));
-        tab.tabIndex = selected ? 0 : -1;
+      tabs.forEach((tabButton) => {
+        const selected = tabButton === button;
+        tabButton.setAttribute('aria-selected', String(selected));
+        tabButton.tabIndex = selected ? 0 : -1;
       });
       renderActiveTab();
     });
@@ -341,7 +405,7 @@ export default function decorate(block) {
   });
 
   layout.append(tabList, panel);
-  page.append(breadcrumb, layout);
+  page.append(layout);
   block.replaceChildren(page);
   renderActiveTab();
   window.addEventListener('storage', (event) => {

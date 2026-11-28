@@ -4,24 +4,6 @@
   padding: 10px 0 48px;
 }
 
-.checkout .checkout-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 14px;
-  color: var(--muted-color);
-  font-size: var(--body-font-size-xs);
-}
-
-.checkout .checkout-breadcrumb a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.checkout .checkout-breadcrumb a:hover {
-  color: var(--link-color);
-}
-
 .checkout .checkout-title {
   position: absolute;
   width: 1px;

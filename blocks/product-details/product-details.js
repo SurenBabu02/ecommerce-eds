@@ -1,5 +1,6 @@
 import { addToCart as addProductToCart } from '../../scripts/cart.js';
 import { getWishlist, toggleWishlist } from '../../scripts/account.js';
+import { createBreadcrumb, updatePageBreadcrumb } from '../../scripts/breadcrumb.js';
 
 const DEFAULT_PRODUCT_SHEET = '/pages/categories/footwear.json';
 const PRODUCT_PLACEHOLDER = '/blocks/product-listing/images/product-placeholder.svg';
@@ -263,27 +264,18 @@ function createProductLink(product, imageUrl) {
 }
 
 function updateBreadcrumb(block, product) {
-  const breadcrumb = block.closest('main')?.querySelector('.breadcrumb > div > div');
-  if (!breadcrumb) return;
-
-  const homeLink = createElement('a', '', 'Home');
-  homeLink.href = '/';
   const categorySlug = String(product.categorySlug || '').trim().toLowerCase();
   const categoryLabel = categorySlug
     ? `${categorySlug[0].toUpperCase()}${categorySlug.slice(1)}`
     : String(product.category || 'Products');
-  const categoryLink = createElement('a', '', categoryLabel);
   const categoryUrl = new URL('/pages/products', window.location.origin);
   if (categorySlug) categoryUrl.searchParams.set('categorySlug', categorySlug);
-  categoryLink.href = `${categoryUrl.pathname}${categoryUrl.search}`;
-
-  breadcrumb.replaceChildren(
-    homeLink,
-    document.createTextNode(' › '),
-    categoryLink,
-    document.createTextNode(' › '),
-    document.createTextNode(String(product.title || 'Product')),
-  );
+  const breadcrumb = createBreadcrumb([
+    { label: 'Home', href: '/' },
+    { label: categoryLabel, href: `${categoryUrl.pathname}${categoryUrl.search}` },
+    { label: String(product.title || 'Product') },
+  ]);
+  if (!updatePageBreadcrumb(block, breadcrumb)) block.before(breadcrumb);
 }
 
 function createProductPage(block, product, relatedProducts, assetBaseUrl) {
@@ -392,7 +384,7 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl) {
     addToCart(product, requestedQuantity, cartStatus, selectedSize);
   });
 
-  const wishlist = createElement('button', 'wishlist-link', '♡ Add to Wishlist');
+  const wishlist = createElement('button', 'wishlist-link', 'Add to Wishlist');
   wishlist.type = 'button';
   wishlist.setAttribute('aria-pressed', 'false');
   const wishlistStatus = createElement('p', 'pdp-wishlist-status');
@@ -400,7 +392,7 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl) {
   wishlistStatus.setAttribute('aria-live', 'polite');
   const updateWishlistButton = (isSaved) => {
     wishlist.setAttribute('aria-pressed', String(isSaved));
-    wishlist.textContent = isSaved ? '♥ Added to Wishlist' : '♡ Add to Wishlist';
+    wishlist.textContent = isSaved ? 'Added to Wishlist' : 'Add to Wishlist';
   };
   try {
     updateWishlistButton(getWishlist().some((item) => item.id === String(product.id)));
@@ -495,7 +487,7 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl) {
     const relatedWishlist = createElement(
       'button',
       'related-wishlist-button',
-      '♡ Add to Wishlist',
+      'Add to Wishlist',
     );
     relatedWishlist.type = 'button';
     relatedWishlist.setAttribute('aria-pressed', 'false');
@@ -504,7 +496,7 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl) {
     relatedWishlistStatus.setAttribute('aria-live', 'polite');
     const updateRelatedWishlistButton = (isSaved) => {
       relatedWishlist.setAttribute('aria-pressed', String(isSaved));
-      relatedWishlist.textContent = isSaved ? '♥ Added to Wishlist' : '♡ Add to Wishlist';
+      relatedWishlist.textContent = isSaved ? 'Added to Wishlist' : 'Add to Wishlist';
     };
     try {
       updateRelatedWishlistButton(getWishlist().some(

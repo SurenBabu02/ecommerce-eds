@@ -1,5 +1,6 @@
 import { addToCart as addProductToCart } from '../../scripts/cart.js';
 import { getWishlist, toggleWishlist } from '../../scripts/account.js';
+import { createBreadcrumb, updatePageBreadcrumb } from '../../scripts/breadcrumb.js';
 
 const SEARCH_PRICE_RANGES = [
   {
@@ -133,7 +134,7 @@ function createProductCard(product, imagePath, cartStatus) {
   const addButton = createElement('button', 'product-listing-add-button', 'Add to Cart');
   addButton.type = 'button';
   addButton.addEventListener('click', () => addToCart(product, cartStatus));
-  const wishlistButton = createElement('button', 'product-listing-wishlist-button', '♡ Add to Wishlist');
+  const wishlistButton = createElement('button', 'product-listing-wishlist-button', 'Add to Wishlist');
   wishlistButton.type = 'button';
   wishlistButton.setAttribute('aria-pressed', 'false');
   const wishlistStatus = createElement('p', 'product-listing-wishlist-status');
@@ -141,7 +142,7 @@ function createProductCard(product, imagePath, cartStatus) {
   wishlistStatus.setAttribute('aria-live', 'polite');
   const updateWishlistButton = (isSaved) => {
     wishlistButton.setAttribute('aria-pressed', String(isSaved));
-    wishlistButton.textContent = isSaved ? '♥ Added to Wishlist' : '♡ Add to Wishlist';
+    wishlistButton.textContent = isSaved ? 'Added to Wishlist' : 'Add to Wishlist';
   };
   try {
     const isSaved = getWishlist().some(
@@ -345,19 +346,11 @@ function buildSortControl() {
   return { label, select };
 }
 
-function buildPage(category, catalogue) {
+function buildPage(category, catalogue, block) {
   const page = createElement('div', 'product-listing-page');
-  const breadcrumb = createElement('nav', 'product-listing-breadcrumb');
-  breadcrumb.setAttribute('aria-label', 'Breadcrumb');
-  const breadcrumbList = createElement('ol');
-  const homeItem = createElement('li');
-  const homeLink = createElement('a', '', 'Home');
-  homeLink.href = '/';
-  const categoryItem = createElement('li', '', category.title);
-  categoryItem.setAttribute('aria-current', 'page');
-  homeItem.append(homeLink);
-  breadcrumbList.append(homeItem, categoryItem);
-  breadcrumb.append(breadcrumbList);
+  const breadcrumbItems = [{ label: 'Home', href: '/' }, { label: category.title }];
+  const breadcrumb = createBreadcrumb(breadcrumbItems);
+  if (!updatePageBreadcrumb(block, breadcrumb)) page.append(breadcrumb);
 
   const hero = createElement('header', 'product-listing-hero');
   const banner = category.banner || (category.heroImage
@@ -412,7 +405,7 @@ function buildPage(category, catalogue) {
   const paginationWrapper = createElement('div', 'product-listing-pagination-wrapper');
   results.append(toolbar, cartStatus, products, paginationWrapper);
   layout.append(filters, results);
-  page.append(breadcrumb, hero, layout);
+  page.append(hero, layout);
 
   let currentPage = 1;
   const render = () => {
@@ -515,7 +508,7 @@ export default async function decorate(block) {
         searchTerm,
       };
       document.title = `Search results for ${searchTerm} | FlipKart`;
-      block.replaceChildren(buildPage(category, catalogue));
+      block.replaceChildren(buildPage(category, catalogue, block));
       return;
     }
 
@@ -540,7 +533,7 @@ export default async function decorate(block) {
     };
 
     document.title = `${category.title} | FlipKart`;
-    block.replaceChildren(buildPage(category, catalogue));
+    block.replaceChildren(buildPage(category, catalogue, block));
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('Unable to load the category product listing.', error);

@@ -6,6 +6,7 @@ import {
   setCartQuantity,
 } from '../../scripts/cart.js';
 import fetchProductsByIds from '../../scripts/product-data.js';
+import { createBreadcrumb, updatePageBreadcrumb } from '../../scripts/breadcrumb.js';
 
 const PRODUCT_PLACEHOLDER = '/blocks/product-listing/images/product-placeholder.svg';
 
@@ -51,6 +52,8 @@ function renderCart(block, productMap = new Map()) {
   const status = createElement('p', 'cart-status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
+  const breadcrumb = createBreadcrumb([{ label: 'Home', href: '/' }, { label: 'Cart' }]);
+  if (!updatePageBreadcrumb(block, breadcrumb)) page.append(breadcrumb);
   page.append(heading);
 
   if (items.length === 0) {
