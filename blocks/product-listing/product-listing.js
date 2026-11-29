@@ -24,6 +24,21 @@ function createElement(tagName, className, text) {
   return element;
 }
 
+function createWishlistIcon() {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute(
+    'd',
+    'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 '
+      + '5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 '
+      + '5.5 0 0 0 0-7.78z',
+  );
+  icon.append(path);
+  return icon;
+}
+
 function reportInvalidBanner(categorySlug, reason) {
   // eslint-disable-next-line no-console
   console.warn(`Skipping authored banner for "${categorySlug}": ${reason}`);
@@ -166,15 +181,20 @@ function createProductCard(product, fallbackImagePath, cartStatus) {
   const addButton = createElement('button', 'product-listing-add-button', 'Add to Cart');
   addButton.type = 'button';
   addButton.addEventListener('click', () => addToCart(product, cartStatus));
-  const wishlistButton = createElement('button', 'product-listing-wishlist-button', 'Add to Wishlist');
+  const wishlistButton = createElement('button', 'product-listing-wishlist-button');
   wishlistButton.type = 'button';
+  wishlistButton.append(createWishlistIcon());
   wishlistButton.setAttribute('aria-pressed', 'false');
+  wishlistButton.setAttribute('aria-label', `Add ${product.name} to wishlist`);
   const wishlistStatus = createElement('p', 'product-listing-wishlist-status');
   wishlistStatus.setAttribute('role', 'status');
   wishlistStatus.setAttribute('aria-live', 'polite');
   const updateWishlistButton = (isSaved) => {
     wishlistButton.setAttribute('aria-pressed', String(isSaved));
-    wishlistButton.textContent = isSaved ? 'Added to Wishlist' : 'Add to Wishlist';
+    wishlistButton.setAttribute(
+      'aria-label',
+      `${isSaved ? 'Remove' : 'Add'} ${product.name} ${isSaved ? 'from' : 'to'} wishlist`,
+    );
   };
   try {
     const isSaved = getWishlist().some(
@@ -185,6 +205,7 @@ function createProductCard(product, fallbackImagePath, cartStatus) {
     // eslint-disable-next-line no-console
     console.error('Unable to read wishlist.', error);
     wishlistButton.disabled = true;
+    wishlistButton.title = 'Wishlist is unavailable right now.';
     wishlistStatus.textContent = 'Wishlist is unavailable right now.';
   }
   wishlistButton.addEventListener('click', () => {
@@ -207,8 +228,8 @@ function createProductCard(product, fallbackImagePath, cartStatus) {
   details.append(name, meta, price);
   productLink.append(imageWrapper, details);
   const actions = createElement('div', 'product-listing-card-actions');
-  actions.append(addButton, wishlistButton, wishlistStatus);
-  card.append(productLink, actions);
+  actions.append(addButton, wishlistStatus);
+  card.append(productLink, wishlistButton, actions);
   item.append(card);
   return item;
 }
@@ -419,6 +440,7 @@ function buildPage(category, catalogue, block) {
 
   const layout = createElement('div', 'product-listing-layout');
   const filters = createElement('aside', 'product-listing-filters');
+  filters.id = 'product-listing-filters';
   filters.setAttribute('aria-label', 'Filter products');
   filters.append(createElement('h1', 'product-listing-filters-title', 'Filter By'));
   const filterCategories = category.searchTerm
@@ -441,14 +463,71 @@ function buildPage(category, catalogue, block) {
   const resultCount = createElement('p', 'product-listing-result-count');
   const sortControl = buildSortControl();
   toolbar.append(resultCount, sortControl.label);
+  const mobileControls = createElement('div', 'product-listing-mobile-controls');
+  const filterButton = createElement('button', 'product-listing-mobile-button', 'Filter');
+  filterButton.type = 'button';
+  filterButton.setAttribute('aria-controls', filters.id);
+  filterButton.setAttribute('aria-expanded', 'false');
+  const sortButton = createElement('button', 'product-listing-mobile-button', 'Sort');
+  sortButton.type = 'button';
+  sortButton.setAttribute('aria-haspopup', 'dialog');
+  sortButton.setAttribute('aria-expanded', 'false');
+  const sortDialog = document.createElement('dialog');
+  sortDialog.className = 'product-listing-sort-dialog';
+  sortDialog.id = 'product-listing-sort-dialog';
+  sortDialog.setAttribute('aria-label', 'Sort products');
+  sortButton.setAttribute('aria-controls', sortDialog.id);
+  const sortDialogContent = createElement('div', 'product-listing-sort-dialog-content');
+  const sortDialogHeader = createElement('div', 'product-listing-sort-dialog-header');
+  sortDialogHeader.append(createElement('h2', '', 'SORT BY'));
+  const closeSortDialog = createElement('button', 'product-listing-sort-dialog-close', 'X');
+  closeSortDialog.type = 'button';
+  closeSortDialog.setAttribute('aria-label', 'Close sort options');
+  closeSortDialog.addEventListener('click', () => sortDialog.close());
+  sortDialogHeader.append(closeSortDialog);
+  const sortOptions = createElement('div', 'product-listing-sort-options');
+  [...sortControl.select.options].forEach((option) => {
+    const sortOption = createElement('button', 'product-listing-sort-option', option.textContent);
+    sortOption.type = 'button';
+    sortOption.dataset.sortValue = option.value;
+    sortOption.setAttribute('aria-pressed', String(option.selected));
+    sortOption.addEventListener('click', () => {
+      sortControl.select.value = option.value;
+      sortControl.select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    sortOptions.append(sortOption);
+  });
+  sortDialogContent.append(sortDialogHeader, sortOptions);
+  sortDialog.append(sortDialogContent);
+  mobileControls.append(filterButton, sortButton);
+  filterButton.addEventListener('click', () => {
+    const expanded = filterButton.getAttribute('aria-expanded') !== 'true';
+    filterButton.setAttribute('aria-expanded', String(expanded));
+    filters.classList.toggle('is-open', expanded);
+    sortButton.setAttribute('aria-expanded', 'false');
+  });
+  sortButton.addEventListener('click', () => {
+    filterButton.setAttribute('aria-expanded', 'false');
+    filters.classList.remove('is-open');
+    sortButton.setAttribute('aria-expanded', 'true');
+    sortDialog.showModal();
+  });
   const cartStatus = createElement('p', 'product-listing-cart-status');
   cartStatus.setAttribute('role', 'status');
   cartStatus.setAttribute('aria-live', 'polite');
   const products = createElement('ul', 'product-listing-products');
   const paginationWrapper = createElement('div', 'product-listing-pagination-wrapper');
   results.append(toolbar, cartStatus, products, paginationWrapper);
-  layout.append(filters, results);
-  page.append(hero, layout);
+  layout.append(mobileControls, filters, results);
+  page.append(hero, layout, sortDialog);
+
+  sortDialog.addEventListener('close', () => {
+    sortButton.setAttribute('aria-expanded', 'false');
+    sortButton.focus();
+  });
+  sortDialog.addEventListener('click', (event) => {
+    if (event.target === sortDialog) sortDialog.close();
+  });
 
   let currentPage = 1;
   const render = () => {
@@ -495,6 +574,10 @@ function buildPage(category, catalogue, block) {
   sortControl.select.addEventListener('change', () => {
     currentPage = 1;
     render();
+    sortOptions.querySelectorAll('.product-listing-sort-option').forEach((option) => {
+      option.setAttribute('aria-pressed', String(option.dataset.sortValue === sortControl.select.value));
+    });
+    if (sortDialog.open) sortDialog.close();
   });
   render();
   return page;

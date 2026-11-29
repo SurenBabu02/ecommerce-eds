@@ -376,6 +376,7 @@
 }
 
 .product-details .related-card {
+  position: relative;
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -398,6 +399,11 @@
   flex: 1;
   flex-direction: column;
   padding: var(--space-1-5);
+  color: inherit;
+  text-decoration: none;
+}
+
+.product-details .related-card-link:hover {
   color: inherit;
   text-decoration: none;
 }
@@ -445,21 +451,17 @@
   padding: 0 var(--space-1-5) var(--space-1-5);
 }
 
-.product-details .related-add-cart,
-.product-details .related-wishlist-button {
+.product-details .related-add-cart {
   width: 100%;
   min-height: 36px;
+  border: 0;
   border-radius: var(--radius-control);
   padding: var(--space-1-5) var(--space-1);
+  background: var(--navy-color);
+  color: var(--background-color);
   font-size: var(--body-font-size-xs);
   line-height: 1.2;
   cursor: pointer;
-}
-
-.product-details .related-add-cart {
-  border: 0;
-  background: var(--navy-color);
-  color: var(--background-color);
 }
 
 .product-details .related-add-cart:hover,
@@ -468,21 +470,52 @@
 }
 
 .product-details .related-wishlist-button {
-  border: 1px solid var(--border-color);
-  background: var(--background-color);
-  color: var(--text-color);
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 1;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  place-items: center;
+  background: transparent;
+  color: var(--navy-color);
+  cursor: pointer;
 }
 
 .product-details .related-wishlist-button:hover,
 .product-details .related-wishlist-button:focus-visible,
 .product-details .related-wishlist-button[aria-pressed='true'] {
-  border-color: var(--link-color);
-  color: var(--link-color);
+  border-color: var(--error-color);
+  color: var(--error-color);
+}
+
+.product-details .related-wishlist-button svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.product-details .related-wishlist-button[aria-pressed='true'] svg {
+  fill: currentcolor;
 }
 
 .product-details .related-wishlist-button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
+}
+
+.product-details .related-wishlist-button:focus-visible {
+  border-radius: var(--radius-control);
+  outline: 2px solid var(--link-color);
+  outline-offset: 1px;
 }
 
 .product-details .related-wishlist-status {

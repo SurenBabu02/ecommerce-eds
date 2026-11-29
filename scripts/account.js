@@ -1,11 +1,28 @@
 export const ACCOUNT_STORAGE_KEY = 'ecommerce-account';
+export const ACCOUNT_SESSION_STORAGE_KEY = 'ecommerce-account-session';
+export const PROFILE_PHOTO_MAX_BYTES = 1024 * 1024;
 
 const EMPTY_ACCOUNT = {
-  profile: { fullName: '', email: '', phone: '' },
+  profile: {
+    fullName: '',
+    email: '',
+    phone: '',
+    profilePhoto: '',
+  },
   wishlist: [],
   orders: [],
   addresses: [],
 };
+
+function normalizeProfilePhoto(photo) {
+  const image = String(photo || '');
+  const maxDataUrlLength = Math.ceil((PROFILE_PHOTO_MAX_BYTES * 4) / 3) + 64;
+  if (image.length > maxDataUrlLength
+    || (image && !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(image))) {
+    throw new Error('Profile photo must be a JPG, PNG, or WebP image smaller than 1 MB.');
+  }
+  return image;
+}
 
 function normalizeProduct(product) {
   if (!product || typeof product !== 'object' || Array.isArray(product)) {
@@ -125,6 +142,7 @@ function readAccount() {
       fullName: String(profile.fullName || ''),
       email: String(profile.email || ''),
       phone: String(profile.phone || ''),
+      profilePhoto: normalizeProfilePhoto(profile.profilePhoto),
     },
     wishlist: (parsed.wishlist || []).map(normalizeProduct),
     orders: (parsed.orders || []).map(normalizeOrder),
@@ -134,6 +152,22 @@ function readAccount() {
 
 function writeAccount(account) {
   localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(account));
+}
+
+export function getSignedInEmail() {
+  return localStorage.getItem(ACCOUNT_SESSION_STORAGE_KEY);
+}
+
+export function signIn(email) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    throw new Error('Enter a valid email address to sign in.');
+  }
+  localStorage.setItem(ACCOUNT_SESSION_STORAGE_KEY, normalizedEmail);
+}
+
+export function signOut() {
+  localStorage.removeItem(ACCOUNT_SESSION_STORAGE_KEY);
 }
 
 export function getProfile() {
@@ -146,6 +180,9 @@ export function saveProfile(profile) {
     fullName: String(profile.fullName || '').trim(),
     email: String(profile.email || '').trim(),
     phone: String(profile.phone || '').trim(),
+    profilePhoto: normalizeProfilePhoto(
+      profile.profilePhoto === undefined ? account.profile.profilePhoto : profile.profilePhoto,
+    ),
   };
   if (!account.profile.fullName || !account.profile.email) {
     throw new Error('Name and email are required to save the profile.');

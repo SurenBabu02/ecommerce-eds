@@ -1,10 +1,15 @@
 import {
+  ACCOUNT_SESSION_STORAGE_KEY,
   ACCOUNT_STORAGE_KEY,
+  PROFILE_PHOTO_MAX_BYTES,
   getAddresses,
   getOrders,
   getProfile,
+  getSignedInEmail,
   getWishlist,
   saveProfile,
+  signIn,
+  signOut,
   toggleWishlist,
 } from '../../scripts/account.js';
 import { createBreadcrumb, updatePageBreadcrumb } from '../../scripts/breadcrumb.js';
@@ -197,15 +202,39 @@ function renderProfile(panel) {
   const content = createElement('section', 'account-profile');
   content.append(createElement('h2', 'account-panel-title', 'Profile Information'));
   const avatar = createElement('div', 'account-avatar');
-  avatar.setAttribute('aria-hidden', 'true');
-  avatar.append(createElement('span', 'account-avatar-head'), createElement('span', 'account-avatar-body'));
+  let { profilePhoto } = profile;
+  function renderAvatar() {
+    avatar.replaceChildren();
+    if (profilePhoto) {
+      avatar.removeAttribute('aria-hidden');
+      const image = document.createElement('img');
+      image.src = profilePhoto;
+      image.alt = 'Profile photo';
+      avatar.append(image);
+      return;
+    }
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.append(createElement('span', 'account-avatar-head'), createElement('span', 'account-avatar-body'));
+  }
+  renderAvatar();
   const form = document.createElement('form');
   form.className = 'account-profile-form';
   const status = createElement('p', 'account-status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
+  const photoField = createElement('div', 'account-photo-field');
+  const photoLabel = createElement('label', '', 'Profile photo');
+  photoLabel.htmlFor = 'account-profile-photo';
+  const photoInput = document.createElement('input');
+  photoInput.id = 'account-profile-photo';
+  photoInput.name = 'profilePhotoFile';
+  photoInput.type = 'file';
+  photoInput.accept = 'image/jpeg,image/png,image/webp';
+  const photoHelp = createElement('p', 'account-photo-help', 'JPG, PNG, or WebP. Maximum file size: 1 MB.');
+  photoField.append(photoLabel, photoInput, photoHelp);
   form.append(
     avatar,
+    photoField,
     createAccountInput('Full Name', 'fullName', 'text', profile.fullName, 'name'),
     createAccountInput('Email', 'email', 'email', profile.email, 'email'),
     createAccountInput('Phone', 'phone', 'tel', profile.phone, 'tel'),
@@ -213,6 +242,55 @@ function renderProfile(panel) {
   const save = createElement('button', 'account-save', 'Save Changes');
   save.type = 'submit';
   form.append(save, status);
+  let photoReadSequence = 0;
+  photoInput.addEventListener('change', () => {
+    const [file] = photoInput.files;
+    if (!file) return;
+    photoReadSequence += 1;
+    const currentRead = photoReadSequence;
+    save.disabled = false;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      status.textContent = 'Choose a JPG, PNG, or WebP image.';
+      photoInput.value = '';
+      return;
+    }
+    if (file.size > PROFILE_PHOTO_MAX_BYTES) {
+      status.textContent = 'Choose an image smaller than 1 MB.';
+      photoInput.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    save.disabled = true;
+    status.textContent = 'Loading photo...';
+    reader.addEventListener('load', () => {
+      if (currentRead !== photoReadSequence) return;
+      if (typeof reader.result !== 'string') {
+        save.disabled = false;
+        status.textContent = 'Unable to load this photo. Please try another image.';
+        return;
+      }
+      profilePhoto = reader.result;
+      renderAvatar();
+      save.disabled = false;
+      status.textContent = 'Photo ready. Save changes to keep it.';
+    });
+    reader.addEventListener('error', () => {
+      if (currentRead !== photoReadSequence) return;
+      // eslint-disable-next-line no-console
+      console.error('Unable to read profile photo.', reader.error);
+      save.disabled = false;
+      status.textContent = 'Unable to load this photo. Please try another image.';
+    });
+    try {
+      reader.readAsDataURL(file);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('Unable to read profile photo.', error);
+      save.disabled = false;
+      status.textContent = 'Unable to load this photo. Please try another image.';
+    }
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const data = new FormData(form);
@@ -221,6 +299,7 @@ function renderProfile(panel) {
         fullName: data.get('fullName'),
         email: data.get('email'),
         phone: data.get('phone'),
+        profilePhoto,
       });
       status.textContent = 'Profile saved.';
     } catch (error) {
@@ -322,6 +401,59 @@ function renderAddresses(panel) {
   panel.replaceChildren(content);
 }
 
+function renderSignOut(panel, rerender) {
+  const content = createElement('section', 'account-session');
+  const email = getSignedInEmail();
+  if (email) {
+    content.append(
+      createElement('h2', 'account-panel-title', 'You are signed in'),
+      createElement('p', 'account-session-email', email),
+    );
+    const status = createElement('p', 'account-status');
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    const button = createElement('button', 'account-save', 'Sign Out');
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      try {
+        signOut();
+        rerender();
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error('Unable to sign out.', error);
+        status.textContent = 'Unable to sign out. Please try again.';
+      }
+    });
+    content.append(button, status);
+    panel.replaceChildren(content);
+    return;
+  }
+
+  content.append(createElement('h2', 'account-panel-title', 'Sign in'));
+  const form = document.createElement('form');
+  form.className = 'account-session-form';
+  const emailField = createAccountInput('Email', 'sessionEmail', 'email', '', 'email');
+  const emailInput = emailField.querySelector('input');
+  emailInput.autocomplete = 'email';
+  const status = createElement('p', 'account-status');
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
+  const button = createElement('button', 'account-save', 'Sign In');
+  button.type = 'submit';
+  form.append(emailField, button, status);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    try {
+      signIn(emailInput.value);
+      rerender();
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+  content.append(form);
+  panel.replaceChildren(content);
+}
+
 export default function decorate(block) {
   const accountTabs = getAccountTabs(block);
   if (!accountTabs.length) {
@@ -356,6 +488,7 @@ export default function decorate(block) {
       else if (activeTab === 'orders') renderOrders(panel);
       else if (activeTab === 'wishlist') renderWishlist(panel, renderActiveTab);
       else if (activeTab === 'addresses') renderAddresses(panel);
+      else if (activeTab === 'signout') renderSignOut(panel, renderActiveTab);
       else panel.replaceChildren();
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -409,6 +542,8 @@ export default function decorate(block) {
   block.replaceChildren(page);
   renderActiveTab();
   window.addEventListener('storage', (event) => {
-    if (event.key === ACCOUNT_STORAGE_KEY || event.key === null) renderActiveTab();
+    if ([ACCOUNT_STORAGE_KEY, ACCOUNT_SESSION_STORAGE_KEY, null].includes(event.key)) {
+      renderActiveTab();
+    }
   });
 }

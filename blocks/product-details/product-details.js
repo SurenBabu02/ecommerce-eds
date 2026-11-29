@@ -15,6 +15,21 @@ function createElement(tagName, className, text) {
   return element;
 }
 
+function createWishlistIcon() {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute(
+    'd',
+    'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 '
+      + '5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 '
+      + '5.5 0 0 0 0-7.78z',
+  );
+  icon.append(path);
+  return icon;
+}
+
 function getProductSheet(sheetHref) {
   const linkedSheetUrl = sheetHref
     ? new URL(sheetHref)
@@ -509,19 +524,20 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl) {
       relatedAddButton.addEventListener('click', () => addToCart(relatedProduct, 1, cartStatus));
     }
 
-    const relatedWishlist = createElement(
-      'button',
-      'related-wishlist-button',
-      'Add to Wishlist',
-    );
+    const relatedWishlist = createElement('button', 'related-wishlist-button');
     relatedWishlist.type = 'button';
+    relatedWishlist.append(createWishlistIcon());
     relatedWishlist.setAttribute('aria-pressed', 'false');
+    relatedWishlist.setAttribute('aria-label', `Add ${relatedProduct.title} to wishlist`);
     const relatedWishlistStatus = createElement('p', 'related-wishlist-status');
     relatedWishlistStatus.setAttribute('role', 'status');
     relatedWishlistStatus.setAttribute('aria-live', 'polite');
     const updateRelatedWishlistButton = (isSaved) => {
       relatedWishlist.setAttribute('aria-pressed', String(isSaved));
-      relatedWishlist.textContent = isSaved ? 'Added to Wishlist' : 'Add to Wishlist';
+      relatedWishlist.setAttribute(
+        'aria-label',
+        `${isSaved ? 'Remove' : 'Add'} ${relatedProduct.title} ${isSaved ? 'from' : 'to'} wishlist`,
+      );
     };
     try {
       updateRelatedWishlistButton(getWishlist().some(
@@ -531,6 +547,7 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl) {
       // eslint-disable-next-line no-console
       console.error('Unable to read wishlist.', error);
       relatedWishlist.disabled = true;
+      relatedWishlist.title = 'Wishlist is unavailable right now.';
       relatedWishlistStatus.textContent = 'Wishlist is unavailable right now.';
     }
     relatedWishlist.addEventListener('click', () => {
@@ -549,7 +566,8 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl) {
         relatedWishlistStatus.textContent = 'Unable to update your wishlist.';
       }
     });
-    actions.append(relatedAddButton, relatedWishlist, relatedWishlistStatus);
+    article.append(relatedWishlist);
+    actions.append(relatedAddButton, relatedWishlistStatus);
     article.append(actions);
     relatedGrid.append(article);
   });
