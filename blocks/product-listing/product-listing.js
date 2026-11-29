@@ -575,7 +575,7 @@ export default async function decorate(block) {
       products,
     };
 
-    document.title = `${category.title} | FlipKart`;
+    document.title = `${category.title} | ShopEase`;
     block.replaceChildren(buildPage(category, catalogue, block));
   } catch (error) {
     // eslint-disable-next-line no-console

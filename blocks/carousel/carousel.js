@@ -119,6 +119,28 @@ function createSlide(row, slideIndex, carouselId) {
     slide.append(column);
   });
 
+  slide.querySelectorAll('.carousel-slide-image a[href]').forEach((link) => {
+    const image = link.querySelector('img');
+    if (link.textContent.trim() || link.getAttribute('aria-label') || image?.alt.trim()) return;
+
+    const url = new URL(link.href, window.location.href);
+    const categorySlug = (
+      url.searchParams.get('categorySlug')
+      || url.searchParams.get('category')
+      || url.searchParams.get('categories')
+      || ''
+    ).trim().toLowerCase();
+    const categoryNames = {
+      electronics: 'Electronics',
+      fashion: 'Fashion',
+      footwear: 'Footwear',
+      accessories: 'Accessories',
+    };
+    if (categoryNames[categorySlug]) {
+      link.setAttribute('aria-label', `Shop ${categoryNames[categorySlug]}`);
+    }
+  });
+
   return slide;
 }
 

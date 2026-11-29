@@ -587,7 +587,7 @@ export default async function decorate(block) {
       ))
       .slice(0, 3);
 
-    document.title = `${product.title || 'Product'} | FlipKart`;
+    document.title = `${product.title || 'Product'} | ShopEase`;
     createProductPage(block, product, relatedProducts, assetBaseUrl);
   } catch (error) {
     // eslint-disable-next-line no-console
