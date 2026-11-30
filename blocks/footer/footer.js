@@ -1,4 +1,5 @@
 import { getMetadata } from '../../scripts/aem.js';
+import getIndexedCategoryPaths from '../../scripts/query-index.js';
 import { loadFragment } from '../fragment/fragment.js';
 
 function findLink(links, predicate) {
@@ -74,14 +75,21 @@ export default async function decorate(block) {
   const footerPath = footerMeta ? new URL(footerMeta, window.location).pathname : '/footer';
   const fragment = await loadFragment(footerPath);
   const authoredLinks = [...fragment.querySelectorAll('a[href]')];
+  const indexedCategoryPaths = await getIndexedCategoryPaths();
   const categoryLinks = ['Electronics', 'Fashion', 'Footwear', 'Accessories'].map((name) => {
     const link = findLink(authoredLinks, (candidate) => (
       candidate.textContent.trim().toLowerCase() === name.toLowerCase()
     ));
     if (!link) return null;
 
-    const url = new URL(link.href, window.location.origin);
     const slug = name.toLowerCase();
+    const indexedPath = `/pages/categories/${slug}`;
+    if (indexedCategoryPaths?.has(indexedPath)) {
+      link.setAttribute('href', indexedPath);
+      return link;
+    }
+
+    const url = new URL(link.href, window.location.origin);
     url.searchParams.delete('category');
     url.searchParams.set('categorySlug', slug);
     link.setAttribute('href', `${url.pathname}${url.search}`);

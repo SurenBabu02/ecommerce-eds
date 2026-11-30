@@ -1,54 +1,48 @@
-const PRODUCT_SHEET = '/pages/categories/footwear.json';
+import { getIndexedProductRecords } from './query-index.js';
+
+export function getProductSlug(product) {
+  const rawSlug = String(
+    product?.productSlug
+      || product?.productslug
+      || product?.title
+      || product?.name
+      || '',
+  ).trim().toLowerCase();
+  const slug = rawSlug.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? slug : '';
+}
+
+export function getProductDetailsPath(product, indexedProductPaths) {
+  const productSlug = getProductSlug(product);
+  const categorySlug = String(product?.categorySlug || '').trim().toLowerCase();
+  if (categorySlug && productSlug) {
+    return `/pages/products/${categorySlug}/${productSlug}`;
+  }
+
+  const indexedProductPath = String(product?.path || '').trim();
+  if (indexedProductPath && indexedProductPaths?.has(indexedProductPath)) {
+    return indexedProductPath;
+  }
+
+  const legacyProductPath = productSlug ? `/pages/products/${productSlug}` : '';
+  if (legacyProductPath && indexedProductPaths?.has(legacyProductPath)) {
+    return legacyProductPath;
+  }
+
+  const productId = String(product?.id || '').trim();
+  if (!productId) throw new Error('Cannot create a product detail URL without a product ID.');
+  const url = new URL('/pages/product-details', window.location.origin);
+  url.searchParams.set('productId', productId);
+  if (categorySlug) url.searchParams.set('categorySlug', categorySlug);
+  return `${url.pathname}${url.search}`;
+}
 
 export default async function fetchProductsByIds(productIds) {
-  const remaining = new Set(productIds.map((id) => String(id)));
-  const products = new Map();
-  if (remaining.size === 0) return products;
+  const requestedIds = new Set(productIds.map((id) => String(id).trim()).filter(Boolean));
+  if (requestedIds.size === 0) return new Map();
 
-  const sheetUrl = new URL(PRODUCT_SHEET, window.location.origin);
-  let offset = 0;
-  let total;
-
-  do {
-    const pageUrl = new URL(sheetUrl);
-    pageUrl.searchParams.set('offset', String(offset));
-    // Product sheet offsets depend on the previous response length.
-    // eslint-disable-next-line no-await-in-loop
-    const response = await fetch(pageUrl);
-    if (!response.ok) {
-      throw new Error(`Product sheet request failed with status ${response.status}.`);
-    }
-    // eslint-disable-next-line no-await-in-loop
-    const page = await response.json();
-    const pageTotal = Number(page?.total);
-    const limit = Number(page?.limit);
-    if (!page || typeof page !== 'object' || Array.isArray(page)
-      || !Array.isArray(page.data)
-      || !Number.isSafeInteger(pageTotal)
-      || pageTotal < 0
-      || !Number.isSafeInteger(limit)
-      || limit < 1
-      || Number(page.offset) !== offset
-      || page.data.length > limit
-      || (total !== undefined && total !== pageTotal)) {
-      throw new Error('The product sheet returned an invalid page.');
-    }
-    total = pageTotal;
-    if (page.data.length === 0 && offset < total) {
-      throw new Error('The product sheet returned no rows before its reported total.');
-    }
-
-    page.data.forEach((product) => {
-      if (!product || !product.id) return;
-      const id = String(product.id).trim();
-      if (remaining.has(id)) {
-        products.set(id, product);
-        remaining.delete(id);
-      }
-    });
-    offset += page.data.length;
-  } while (offset < total);
-
-  if (offset !== total) throw new Error('The product sheet row count is incomplete.');
-  return products;
+  const indexedProducts = await getIndexedProductRecords();
+  return new Map(indexedProducts
+    .filter((product) => requestedIds.has(product.id))
+    .map((product) => [product.id, product]));
 }

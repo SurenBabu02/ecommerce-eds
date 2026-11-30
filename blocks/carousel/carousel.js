@@ -1,3 +1,5 @@
+import getIndexedCategoryPaths from '../../scripts/query-index.js';
+
 function updateActiveSlide(slide) {
   const block = slide.closest('.carousel');
   const slideIndex = Number(slide.dataset.slideIndex);
@@ -240,6 +242,21 @@ export default function decorate(block) {
   if (firstSlide) {
     updateActiveSlide(firstSlide);
   }
+
+  getIndexedCategoryPaths().then((indexedCategoryPaths) => {
+    if (!indexedCategoryPaths) return;
+    block.querySelectorAll('a[href]').forEach((link) => {
+      const url = new URL(link.href, window.location.href);
+      const categorySlug = (
+        url.searchParams.get('categorySlug')
+        || url.searchParams.get('category')
+        || url.searchParams.get('categories')
+        || ''
+      ).trim().toLowerCase();
+      const categoryPath = `/pages/categories/${categorySlug}`;
+      if (categorySlug && indexedCategoryPaths.has(categoryPath)) link.href = categoryPath;
+    });
+  });
 
   // Optional Auto Play
   setInterval(() => {

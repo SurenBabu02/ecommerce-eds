@@ -1,4 +1,5 @@
 import { createOptimizedPicture } from '../../scripts/aem.js';
+import getIndexedCategoryPaths from '../../scripts/query-index.js';
 
 const categoryLabels = new Set(['electronics', 'fashion', 'footwear', 'accessories']);
 const categoryPaths = {
@@ -99,7 +100,9 @@ function addPromotionNavigation(block, list) {
 }
 
 export default function decorate(block) {
-  if (isCategoryCards(block)) block.classList.add('categories');
+  const rows = [...block.children];
+  const categoryCards = isCategoryCards(block);
+  if (categoryCards) block.classList.add('categories');
   else if (isDealsCards(block)) block.classList.add('products');
   else if (isImageOnlyCards(block)) block.classList.add('promotions');
 
@@ -109,9 +112,10 @@ export default function decorate(block) {
     ul.setAttribute('aria-label', 'Promotional images');
     ul.tabIndex = 0;
   }
-  [...block.children].forEach((row) => {
+  rows.forEach((row) => {
     const categoryLabel = block.classList.contains('categories') ? getRowLabel(row) : '';
     const li = document.createElement('li');
+    if (categoryCards) li.dataset.categorySlug = categoryLabel;
     while (row.firstElementChild) li.append(row.firstElementChild);
     [...li.children].forEach((div) => {
       if (div.children.length === 1 && div.querySelector('picture')) div.className = 'cards-card-image';
@@ -134,4 +138,31 @@ export default function decorate(block) {
   ul.querySelectorAll('picture > img').forEach((img) => img.closest('picture').replaceWith(createOptimizedPicture(img.src, img.alt, false, [{ width: '750' }])));
   block.replaceChildren(ul);
   if (block.classList.contains('promotions')) addPromotionNavigation(block, ul);
+  if (categoryCards || ul.querySelector('a[href]')) {
+    getIndexedCategoryPaths().then((indexedCategoryPaths) => {
+      if (!indexedCategoryPaths) return;
+      ul.querySelectorAll(':scope > li').forEach((item) => {
+        const links = [...item.querySelectorAll('a[href]')];
+        const categorySlug = item.dataset.categorySlug
+          || links.map((link) => {
+            const url = new URL(link.href, window.location.href);
+            return url.searchParams.get('categorySlug')
+              || url.searchParams.get('category')
+              || url.searchParams.get('categories');
+          }).find(Boolean);
+        if (!categorySlug) return;
+
+        const categoryPath = `/pages/categories/${categorySlug.toLowerCase()}`;
+        if (categoryCards && !indexedCategoryPaths.has(categoryPath)) {
+          item.remove();
+          return;
+        }
+        if (indexedCategoryPaths.has(categoryPath)) {
+          links.forEach((link) => {
+            link.href = categoryPath;
+          });
+        }
+      });
+    });
+  }
 }

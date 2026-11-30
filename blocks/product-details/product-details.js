@@ -1,9 +1,11 @@
 import { addToCart as addProductToCart } from '../../scripts/cart.js';
 import { getWishlist, toggleWishlist } from '../../scripts/account.js';
 import { createBreadcrumb, updatePageBreadcrumb } from '../../scripts/breadcrumb.js';
+import { getProductDetailsPath, getProductSlug } from '../../scripts/product-data.js';
+import { getIndexedProductPaths, getIndexedProductRecords } from '../../scripts/query-index.js';
 
-const DEFAULT_PRODUCT_SHEET = '/pages/categories/footwear.json';
 const PRODUCT_PLACEHOLDER = '/blocks/product-listing/images/product-placeholder.svg';
+const PRODUCT_IMAGE_FIELD = /^image\d*$/i;
 const FOOTWEAR_SIZES = ['3', '4', '5', '6', '7', '8', '9', '10', '11'];
 const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL'];
 let sizeSelectorId = 0;
@@ -30,79 +32,9 @@ function createWishlistIcon() {
   return icon;
 }
 
-function getProductSheet(sheetHref) {
-  const linkedSheetUrl = sheetHref
-    ? new URL(sheetHref)
-    : new URL(DEFAULT_PRODUCT_SHEET, window.location.origin);
-  if (!['http:', 'https:'].includes(linkedSheetUrl.protocol)) {
-    throw new Error('The product sheet link must use HTTP or HTTPS.');
-  }
-
-  return {
-    sheetUrl: new URL(`${linkedSheetUrl.pathname}${linkedSheetUrl.search}`, window.location.origin),
-    assetBaseUrl: new URL('/', linkedSheetUrl),
-  };
-}
-
-async function fetchProductRows(sheetUrl) {
-  const rows = [];
-  let offset = 0;
-  let total;
-
-  do {
-    const pageUrl = new URL(sheetUrl);
-    pageUrl.searchParams.set('offset', String(offset));
-    // Product sheet offsets depend on the previous response length.
-    // eslint-disable-next-line no-await-in-loop
-    const response = await fetch(pageUrl);
-    if (!response.ok) {
-      throw new Error(`Product sheet request failed with status ${response.status}.`);
-    }
-
-    // eslint-disable-next-line no-await-in-loop
-    const page = await response.json();
-    const pageTotal = Number(page?.total);
-    const limit = Number(page?.limit);
-    const pageOffset = Number(page?.offset);
-    if (!page || typeof page !== 'object' || Array.isArray(page)
-      || !Array.isArray(page.data)
-      || !Number.isSafeInteger(pageTotal)
-      || pageTotal < 0
-      || !Number.isSafeInteger(limit)
-      || limit < 1
-      || pageOffset !== offset
-      || page.data.length > limit) {
-      throw new Error('The product sheet returned an invalid page.');
-    }
-    if (total !== undefined && pageTotal !== total) {
-      throw new Error('The product sheet changed while its pages were being loaded.');
-    }
-    total = pageTotal;
-    if (page.data.length === 0 && rows.length < total) {
-      throw new Error('The product sheet returned no rows before its reported total.');
-    }
-
-    rows.push(...page.data);
-    offset += page.data.length;
-  } while (rows.length < total);
-
-  if (rows.length !== total) {
-    throw new Error('The product sheet row count does not match its reported total.');
-  }
-
-  return rows.filter((row, index) => {
-    if (!row || typeof row !== 'object' || Array.isArray(row)) {
-      throw new Error(`Product sheet row ${index + 1} is invalid.`);
-    }
-    return Object.values(row).some((value) => (
-      value !== null && value !== undefined && String(value).trim() !== ''
-    ));
-  });
-}
-
 function getProductImages(product, assetBaseUrl) {
   const imageFields = Object.entries(product)
-    .filter(([field]) => /^image\d*$/i.test(field))
+    .filter(([field]) => PRODUCT_IMAGE_FIELD.test(field))
     .sort(([fieldA], [fieldB]) => {
       const orderA = Number(fieldA.match(/\d+$/)?.[0] || 1);
       const orderB = Number(fieldB.match(/\d+$/)?.[0] || 1);
@@ -287,11 +219,9 @@ function startImageCarouselOnHover(card, image, imageUrls, title) {
   card.addEventListener('mouseleave', stopCarousel);
 }
 
-function createProductLink(product, imageUrl) {
+function createProductLink(product, imageUrl, indexedProductPaths) {
   const link = createElement('a', 'related-card-link');
-  const url = new URL('/pages/product-details', window.location.origin);
-  url.searchParams.set('productId', product.id);
-  link.href = `${url.pathname}${url.search}`;
+  link.href = getProductDetailsPath(product, indexedProductPaths);
 
   const image = document.createElement('img');
   setProductImage(image, imageUrl, product.title);
@@ -308,17 +238,33 @@ function updateBreadcrumb(block, product) {
   const categoryLabel = categorySlug
     ? `${categorySlug[0].toUpperCase()}${categorySlug.slice(1)}`
     : String(product.category || 'Products');
-  const categoryUrl = new URL('/pages/products', window.location.origin);
-  if (categorySlug) categoryUrl.searchParams.set('categorySlug', categorySlug);
+  const categoryHref = categorySlug ? `/pages/categories/${categorySlug}` : '/pages/products';
   const breadcrumb = createBreadcrumb([
     { label: 'Home', href: '/' },
-    { label: categoryLabel, href: `${categoryUrl.pathname}${categoryUrl.search}` },
+    { label: categoryLabel, href: categoryHref },
     { label: String(product.title || 'Product') },
   ]);
   if (!updatePageBreadcrumb(block, breadcrumb)) block.before(breadcrumb);
 }
 
-function createProductPage(block, product, relatedProducts, assetBaseUrl) {
+function getProductBySlug(rows, productSlug, categorySlug) {
+  let matches = rows.filter((row) => getProductSlug(row) === productSlug);
+  if (categorySlug) {
+    matches = matches.filter((row) => (
+      String(row.categorySlug || '').trim().toLowerCase() === categorySlug
+    ));
+  }
+  if (matches.length <= 1) return matches[0];
+
+  const titleMatches = matches.filter((row) => {
+    const titleSlug = String(row.title || '').trim().toLowerCase();
+    return titleSlug.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') === productSlug;
+  });
+  if (titleMatches.length === 1) return titleMatches[0];
+  throw new Error(`Product slug "${productSlug}" is ambiguous in the product sheet.`);
+}
+
+function createProductPage(block, product, relatedProducts, assetBaseUrl, indexedProductPaths) {
   const title = String(product.title || 'Product');
   const imageUrls = getProductImages(product, assetBaseUrl);
   const cartStatus = createElement('p', 'pdp-cart-status');
@@ -506,7 +452,11 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl) {
   relatedProducts.forEach((relatedProduct) => {
     const article = createElement('article', 'related-card');
     const relatedImages = getProductImages(relatedProduct, assetBaseUrl);
-    const relatedLink = createProductLink(relatedProduct, relatedImages[0]);
+    const relatedLink = createProductLink(
+      relatedProduct,
+      relatedImages[0],
+      indexedProductPaths,
+    );
     const relatedImage = relatedLink.querySelector('img');
     startImageCarouselOnHover(article, relatedImage, relatedImages, relatedProduct.title);
     article.append(relatedLink);
@@ -573,44 +523,69 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl) {
   });
   relatedSection.append(relatedGrid);
 
-  block.replaceChildren(container, cartStatus, accordion, relatedSection);
+  block.replaceChildren(
+    container,
+    cartStatus,
+    accordion,
+    ...(relatedProducts.length ? [relatedSection] : []),
+  );
   if (sizeControls) block.append(sizeControls.dialog);
   updateBreadcrumb(block, product);
 }
 
 export default async function decorate(block) {
-  const sourceLink = [...block.querySelectorAll('a[href]')]
-    .find((link) => new URL(link.href).pathname.toLowerCase().endsWith('.json'));
-  const sheetHref = sourceLink?.href;
+  const params = new URLSearchParams(window.location.search);
+  const productRoute = window.location.pathname.match(/^\/pages\/products\/(.+?)\/?$/)?.[1];
+  const routeSegments = productRoute?.split('/').filter(Boolean) || [];
+  const categorySlug = (
+    params.get('categorySlug')
+    || (routeSegments.length > 1 ? routeSegments[0] : '')
+  ).trim().toLowerCase();
   const loading = createElement('p', 'pdp-loading', 'Loading product...');
   loading.setAttribute('role', 'status');
   block.replaceChildren(loading);
 
   try {
-    const productId = new URLSearchParams(window.location.search).get('productId');
-    if (!productId) {
-      throw new Error('The product detail URL is missing a productId.');
+    const routeSlug = routeSegments[routeSegments.length - 1];
+    const productSlug = routeSlug ? decodeURIComponent(routeSlug).trim().toLowerCase() : '';
+    const productId = params.get('productId');
+    if (!productSlug && !productId) {
+      throw new Error('The product detail URL must include a product slug or productId.');
     }
 
-    const { sheetUrl, assetBaseUrl } = getProductSheet(sheetHref);
-    const rows = await fetchProductRows(sheetUrl);
-    const product = rows.find((row) => String(row.id || '').trim() === productId);
-    if (!product) throw new Error(`Product "${productId}" was not found in the product sheet.`);
+    const indexedProducts = await getIndexedProductRecords();
+    const product = productSlug
+      ? getProductBySlug(indexedProducts, productSlug, categorySlug)
+      : indexedProducts.find((row) => row.id === productId);
+    if (!product) {
+      const identifier = productSlug ? `slug "${productSlug}"` : `ID "${productId}"`;
+      throw new Error(`Product with ${identifier} is missing or incomplete in query-index.json.`);
+    }
 
     const productCategory = String(product.categorySlug || '').trim().toLowerCase();
-    const relatedProducts = rows
+    const relatedProducts = indexedProducts
       .filter((row) => (
         row.id !== product.id
         && String(row.categorySlug || '').trim().toLowerCase() === productCategory
       ))
       .slice(0, 3);
 
+    const indexedProductPaths = await getIndexedProductPaths();
     document.title = `${product.title || 'Product'} | ShopEase`;
-    createProductPage(block, product, relatedProducts, assetBaseUrl);
+    createProductPage(
+      block,
+      product,
+      relatedProducts,
+      new URL('/', window.location.origin),
+      indexedProductPaths,
+    );
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('Unable to load the product details.', error);
-    const message = createElement('p', 'pdp-error', 'Unable to load product details. Please try again later.');
+    const errorMessage = error instanceof Error
+      ? error.message
+      : 'Product data could not be loaded from query-index.json.';
+    const message = createElement('p', 'pdp-error', errorMessage);
     message.setAttribute('role', 'alert');
     block.replaceChildren(message);
   }

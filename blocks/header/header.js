@@ -1,5 +1,6 @@
 import { decorateIcons, getMetadata } from '../../scripts/aem.js';
 import { CART_CHANGE_EVENT, CART_STORAGE_KEY, getCartCount } from '../../scripts/cart.js';
+import getIndexedCategoryPaths from '../../scripts/query-index.js';
 import { loadFragment } from '../fragment/fragment.js';
 
 // media query match that indicates mobile/tablet width
@@ -298,6 +299,13 @@ export default async function decorate(block) {
 
   if (navSections) {
     normalizeNavLinks(navSections);
+    const indexedCategoryPaths = await getIndexedCategoryPaths();
+    if (indexedCategoryPaths) {
+      navSections.querySelectorAll('a[href]').forEach((link) => {
+        const categoryPath = `/pages/categories/${link.textContent.trim().toLowerCase()}`;
+        if (indexedCategoryPaths.has(categoryPath)) link.href = categoryPath;
+      });
+    }
     navSections.querySelectorAll(':scope .default-content-wrapper > ul > li').forEach((navSection) => {
       const subList = navSection.querySelector(':scope > ul');
       if (!subList) return;
