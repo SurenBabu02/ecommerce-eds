@@ -1,5 +1,83 @@
 import { getIndexedProductRecords } from './query-index.js';
 
+const PRODUCT_IMAGE_FIELD = /^image\d*$/i;
+const authoredProductImagePromises = new Map();
+
+export function getAuthoredProductImages(root, baseUrl) {
+  const productDetails = root.matches?.('.product-details')
+    ? root
+    : root.querySelector('.product-details');
+  if (!productDetails) return [];
+
+  const imageRows = [...productDetails.children]
+    .map((row, rowIndex) => {
+      const cells = [...row.children];
+      const field = cells[0]?.textContent.trim().toLowerCase() || '';
+      if (!PRODUCT_IMAGE_FIELD.test(field)) return null;
+
+      const imageUrl = cells[1]?.querySelector('a[href]')?.getAttribute('href')
+        || cells[1]?.textContent.trim();
+      if (!imageUrl) return null;
+
+      return {
+        field,
+        imageUrl,
+        rowIndex,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => {
+      const orderA = a.field === 'image' ? 0 : Number(a.field.slice(5));
+      const orderB = b.field === 'image' ? 0 : Number(b.field.slice(5));
+      return orderA - orderB || a.rowIndex - b.rowIndex;
+    });
+
+  const images = [];
+  imageRows.forEach(({ imageUrl }) => {
+    let url;
+    try {
+      url = new URL(imageUrl, baseUrl);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.warn('Skipping an invalid authored product image URL.', error);
+      return;
+    }
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      // eslint-disable-next-line no-console
+      console.warn('Skipping an authored product image URL that is not HTTP or HTTPS.');
+      return;
+    }
+    images.push(url.href);
+  });
+
+  return [...new Set(images)];
+}
+
+export function fetchAuthoredProductImages(product) {
+  const productPath = String(product?.path || '').trim();
+  if (!/^\/pages\/products\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/i.test(productPath)) {
+    return Promise.resolve([]);
+  }
+
+  const productPageUrl = new URL(productPath, window.location.origin);
+  const plainUrl = new URL(`${productPath}.plain.html`, window.location.origin);
+  if (!authoredProductImagePromises.has(plainUrl.href)) {
+    authoredProductImagePromises.set(plainUrl.href, (async () => {
+      const response = await fetch(plainUrl, {
+        headers: { Accept: 'text/html' },
+      });
+      if (!response.ok) {
+        throw new Error(`The product page image request failed with status ${response.status}.`);
+      }
+
+      const html = await response.text();
+      const productDocument = new DOMParser().parseFromString(html, 'text/html');
+      return getAuthoredProductImages(productDocument, productPageUrl);
+    })());
+  }
+  return authoredProductImagePromises.get(plainUrl.href);
+}
+
 export function getProductSlug(product) {
   const rawSlug = String(
     product?.productSlug

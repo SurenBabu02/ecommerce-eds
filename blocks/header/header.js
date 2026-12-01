@@ -144,7 +144,7 @@ function createSearchForm() {
   const form = document.createElement('form');
   form.className = 'nav-search-form';
   form.id = 'header-search-form';
-  form.action = '/pages/products';
+  form.action = '/pages/categories/footwear';
   form.method = 'get';
   form.setAttribute('role', 'search');
 

@@ -1,8 +1,11 @@
 import { addToCart as addProductToCart } from '../../scripts/cart.js';
 import { getWishlist, toggleWishlist } from '../../scripts/account.js';
 import { createBreadcrumb, updatePageBreadcrumb } from '../../scripts/breadcrumb.js';
-import { getProductDetailsPath } from '../../scripts/product-data.js';
-import { getIndexedProductPaths, getIndexedProductRecords } from '../../scripts/query-index.js';
+import {
+  fetchAuthoredProductImages,
+  getProductDetailsPath,
+} from '../../scripts/product-data.js';
+import { getIndexedProductRecords, getProductRecordsFromIndex } from '../../scripts/query-index.js';
 
 const SEARCH_PRICE_RANGES = [
   {
@@ -44,6 +47,27 @@ function createWishlistIcon() {
 function reportInvalidBanner(categorySlug, reason) {
   // eslint-disable-next-line no-console
   console.warn(`Skipping authored banner for "${categorySlug}": ${reason}`);
+}
+
+function getAuthoredProductIndexUrl(block) {
+  const indexLink = [...block.querySelectorAll('a[href]')].find((link) => {
+    try {
+      return new URL(link.href, window.location.href).pathname.endsWith('.json');
+    } catch {
+      return false;
+    }
+  });
+  if (!indexLink) return null;
+
+  const indexUrl = new URL(indexLink.href, window.location.href);
+  if (!['http:', 'https:'].includes(indexUrl.protocol)) {
+    throw new Error('The authored product index URL must use HTTP or HTTPS.');
+  }
+  if (/\.(?:aem\.live|aem\.page)$/.test(indexUrl.hostname)
+    && indexUrl.origin !== window.location.origin) {
+    return new URL(`${indexUrl.pathname}${indexUrl.search}`, window.location.origin).href;
+  }
+  return indexUrl.href;
 }
 
 function getAuthoredBanners(block) {
@@ -127,8 +151,6 @@ function addToCart(product, cartStatus) {
 }
 
 function startImageCarouselOnHover(card, image, imagePaths, title) {
-  if (imagePaths.length < 2) return;
-
   let currentIndex = 0;
   let carouselTimer;
   const stopCarousel = () => {
@@ -140,7 +162,8 @@ function startImageCarouselOnHover(card, image, imagePaths, title) {
   };
 
   card.addEventListener('mouseenter', () => {
-    if (carouselTimer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (carouselTimer || imagePaths.length < 2
+      || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     carouselTimer = window.setInterval(() => {
       if (!card.isConnected) {
         window.clearInterval(carouselTimer);
@@ -155,20 +178,31 @@ function startImageCarouselOnHover(card, image, imagePaths, title) {
   card.addEventListener('mouseleave', stopCarousel);
 }
 
-function createProductCard(product, fallbackImagePath, cartStatus, indexedProductPaths) {
+function createProductCard(product, fallbackImagePath, cartStatus) {
   const item = createElement('li', 'product-listing-item');
   const card = createElement('article', 'product-listing-card');
   const productLink = createElement('a', 'product-listing-card-link');
-  productLink.href = getProductDetailsPath(product, indexedProductPaths);
+  productLink.href = getProductDetailsPath(product);
   const imageWrapper = createElement('div', 'product-listing-image');
   const image = document.createElement('img');
-  const imagePaths = product.images.length ? product.images : [fallbackImagePath];
+  const imagePaths = product.images.length ? [...product.images] : [fallbackImagePath];
   const [firstImagePath] = imagePaths;
   image.src = firstImagePath;
   image.alt = product.name;
   image.loading = 'lazy';
   imageWrapper.append(image);
   startImageCarouselOnHover(card, image, imagePaths, product.name);
+  fetchAuthoredProductImages(product).then((authoredImagePaths) => {
+    if (authoredImagePaths.length === 0) return;
+    const [firstAuthoredImage] = authoredImagePaths;
+    imagePaths.splice(0, imagePaths.length, ...authoredImagePaths);
+    product.images = authoredImagePaths;
+    product.image = firstAuthoredImage;
+    image.src = firstAuthoredImage;
+  }).catch((error) => {
+    // eslint-disable-next-line no-console
+    console.error(`Unable to load authored images for ${product.name}.`, error);
+  });
 
   const details = createElement('div', 'product-listing-details');
   const name = createElement('h2', 'product-listing-name', product.name);
@@ -285,6 +319,18 @@ function findProducts(products, searchTerm) {
   ].join(' ').toLowerCase().includes(query));
 }
 
+function updateSearchResultCategoryUrl(product) {
+  const categorySlug = String(product?.categorySlug || '').trim().toLowerCase();
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(categorySlug)) return;
+
+  const searchUrl = new URL(window.location.href);
+  searchUrl.pathname = `/pages/categories/${categorySlug}`;
+  ['categorySlug', 'categories', 'category'].forEach((parameter) => {
+    searchUrl.searchParams.delete(parameter);
+  });
+  window.history.replaceState(window.history.state, '', searchUrl);
+}
+
 function buildSortControl() {
   const label = createElement('label', 'product-listing-sort-label', 'Sort by');
   const select = createElement('select', 'product-listing-sort');
@@ -303,7 +349,7 @@ function buildSortControl() {
   return { label, select };
 }
 
-function buildPage(category, catalogue, block, indexedProductPaths) {
+function buildPage(category, catalogue, block) {
   const page = createElement('div', 'product-listing-page');
   const breadcrumbItems = [{ label: 'Home', href: '/' }, { label: category.title }];
   const breadcrumb = createBreadcrumb(breadcrumbItems);
@@ -444,7 +490,6 @@ function buildPage(category, catalogue, block, indexedProductPaths) {
         product,
         product.image || catalogue.productImage,
         cartStatus,
-        indexedProductPaths,
       ));
     });
     if (filtered.length === 0) {
@@ -490,17 +535,20 @@ export default async function decorate(block) {
 
   try {
     const authoredBanners = getAuthoredBanners(block);
+    const authoredProductIndexUrl = searchTerm ? null : getAuthoredProductIndexUrl(block);
     block.replaceChildren(loading);
 
+    const productRecordsPromise = authoredProductIndexUrl
+      ? getProductRecordsFromIndex(authoredProductIndexUrl)
+      : getIndexedProductRecords();
     const [catalogueResponse, indexedProducts] = await Promise.all([
       fetch(new URL('./data/products.json', import.meta.url)),
-      getIndexedProductRecords(),
+      productRecordsPromise,
     ]);
     if (!catalogueResponse.ok) {
       throw new Error(`Product listing configuration request failed with status ${catalogueResponse.status}.`);
     }
     const catalogue = await catalogueResponse.json();
-    const indexedProductPaths = await getIndexedProductPaths();
     Object.keys(authoredBanners).forEach((slug) => {
       if (!catalogue.categories?.[slug]) {
         reportInvalidBanner(slug, 'no product listing configuration exists for this category.');
@@ -514,6 +562,7 @@ export default async function decorate(block) {
       }
 
       const products = findProducts(indexedProducts, searchTerm);
+      if (products.length > 0) updateSearchResultCategoryUrl(products[0]);
       const category = {
         title: 'Search results',
         description: `${products.length} products matching "${searchTerm}".`,
@@ -522,7 +571,7 @@ export default async function decorate(block) {
         searchTerm,
       };
       document.title = `Search results for ${searchTerm} | FlipKart`;
-      block.replaceChildren(buildPage(category, catalogue, block, indexedProductPaths));
+      block.replaceChildren(buildPage(category, catalogue, block));
       return;
     }
 
@@ -534,7 +583,8 @@ export default async function decorate(block) {
     }
     const products = indexedProducts.filter((product) => product.categorySlug === categorySlug);
     if (products.length === 0) {
-      throw new Error(`No complete ${categoryConfig.title} product records were found in query-index.json.`);
+      const indexName = authoredProductIndexUrl || 'query-index.json';
+      throw new Error(`No complete ${categoryConfig.title} product records were found in ${indexName}.`);
     }
     const category = {
       ...categoryConfig,
@@ -543,7 +593,7 @@ export default async function decorate(block) {
     };
 
     document.title = `${category.title} | ShopEase`;
-    block.replaceChildren(buildPage(category, catalogue, block, indexedProductPaths));
+    block.replaceChildren(buildPage(category, catalogue, block));
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('Unable to load the category product listing.', error);

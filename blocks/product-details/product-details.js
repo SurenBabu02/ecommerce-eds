@@ -1,7 +1,11 @@
 import { addToCart as addProductToCart } from '../../scripts/cart.js';
 import { getWishlist, toggleWishlist } from '../../scripts/account.js';
 import { createBreadcrumb, updatePageBreadcrumb } from '../../scripts/breadcrumb.js';
-import { getProductDetailsPath, getProductSlug } from '../../scripts/product-data.js';
+import {
+  getAuthoredProductImages,
+  getProductDetailsPath,
+  getProductSlug,
+} from '../../scripts/product-data.js';
 import { getIndexedProductPaths, getIndexedProductRecords } from '../../scripts/query-index.js';
 
 const PRODUCT_PLACEHOLDER = '/blocks/product-listing/images/product-placeholder.svg';
@@ -264,9 +268,23 @@ function getProductBySlug(rows, productSlug, categorySlug) {
   throw new Error(`Product slug "${productSlug}" is ambiguous in the product sheet.`);
 }
 
-function createProductPage(block, product, relatedProducts, assetBaseUrl, indexedProductPaths) {
+function createProductPage(
+  block,
+  product,
+  relatedProducts,
+  assetBaseUrl,
+  indexedProductPaths,
+  authoredImageUrls,
+) {
   const title = String(product.title || 'Product');
-  const imageUrls = getProductImages(product, assetBaseUrl);
+  const imageUrls = authoredImageUrls.length
+    ? authoredImageUrls
+    : getProductImages(product, assetBaseUrl);
+  if (authoredImageUrls.length) {
+    const [firstImageUrl] = authoredImageUrls;
+    product.images = authoredImageUrls;
+    product.image = firstImageUrl;
+  }
   const cartStatus = createElement('p', 'pdp-cart-status');
   cartStatus.setAttribute('role', 'status');
   cartStatus.setAttribute('aria-live', 'polite');
@@ -534,6 +552,7 @@ function createProductPage(block, product, relatedProducts, assetBaseUrl, indexe
 }
 
 export default async function decorate(block) {
+  const authoredImageUrls = getAuthoredProductImages(block, window.location.href);
   const params = new URLSearchParams(window.location.search);
   const productRoute = window.location.pathname.match(/^\/pages\/products\/(.+?)\/?$/)?.[1];
   const routeSegments = productRoute?.split('/').filter(Boolean) || [];
@@ -578,6 +597,7 @@ export default async function decorate(block) {
       relatedProducts,
       new URL('/', window.location.origin),
       indexedProductPaths,
+      authoredImageUrls,
     );
   } catch (error) {
     // eslint-disable-next-line no-console
