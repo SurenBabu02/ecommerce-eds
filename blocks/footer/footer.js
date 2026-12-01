@@ -35,16 +35,16 @@ function createGroup(title, links) {
 
 function createSocialLinks(links) {
   const networks = [
-    { host: 'facebook.com', name: 'Facebook', icon: 'f' },
-    { host: 'instagram.com', name: 'Instagram', icon: '◎' },
-    { host: 'youtube.com', name: 'YouTube', icon: '▶' },
-    { host: 'twitter.com', name: 'Twitter', icon: 'X' },
+    { host: 'facebook.com', name: 'Facebook' },
+    { host: 'instagram.com', name: 'Instagram' },
+    { host: 'youtube.com', name: 'YouTube' },
+    { host: 'twitter.com', name: 'Twitter' },
   ];
   const socialNav = document.createElement('nav');
   socialNav.className = 'footer-social';
   socialNav.setAttribute('aria-label', 'Social media');
 
-  networks.forEach(({ host, name, icon }) => {
+  networks.forEach(({ host, name }) => {
     const link = findLink(links, (candidate) => {
       const { hostname } = new URL(candidate.href, window.location.origin);
       return hostname === host || hostname.endsWith(`.${host}`);
@@ -52,14 +52,7 @@ function createSocialLinks(links) {
     if (!link) return;
 
     link.className = 'footer-social-link';
-    link.setAttribute('aria-label', name);
-    link.replaceChildren();
-
-    const iconElement = document.createElement('span');
-    iconElement.className = `footer-social-icon footer-social-${name.toLowerCase()}`;
-    iconElement.setAttribute('aria-hidden', 'true');
-    iconElement.textContent = icon;
-    link.append(iconElement);
+    link.textContent = name;
     socialNav.append(link);
   });
 

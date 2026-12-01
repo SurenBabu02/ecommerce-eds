@@ -73,27 +73,14 @@ footer .footer-social {
 }
 
 footer .footer-social-link:any-link {
-  display: grid;
-  width: 16px;
-  height: 16px;
-  place-items: center;
   color: var(--footer-foreground-color);
+  font-size: var(--font-size-micro);
   text-decoration: none;
 }
 
 footer .footer-social-link:hover,
 footer .footer-social-link:focus-visible {
   color: var(--background-color);
-}
-
-footer .footer-social-icon {
-  font-size: var(--font-size-small);
-  font-weight: 700;
-  line-height: 1;
-}
-
-footer .footer-social-facebook {
-  font-family: Arial, sans-serif;
 }
 
 footer .footer-copyright {
@@ -136,12 +123,7 @@ footer .footer-copyright {
   }
 
   footer .footer-social-link:any-link {
-    width: 22px;
-    height: 22px;
-  }
-
-  footer .footer-social-icon {
-    font-size: var(--font-size-desktop-body);
+    font-size: var(--body-font-size-xs);
   }
 
   footer .footer-copyright {
