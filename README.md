@@ -13,6 +13,10 @@ The page content is managed in Document Authoring. Build the home page from thes
 
 The `/nav` document supplies the brand and navigation links (for example, Shop, Deals, About, and Help). Header search, account, and cart controls are added by the header block; author the `account`, `cart`, and `checkout` blocks at `/pages/account`, `/pages/cart`, and `/pages/checkout`. Cart, profile (including its uploaded photo), wishlist, local order history, checkout addresses, and demo sign-in state are stored in browser local storage. Demo sign-in does not verify an account or collect a password. Signing out leaves the locally stored commerce data intact. Placing an order records a local demo order; no payment is processed.
 
+## PDP product details authoring
+
+On each product page, author the product data as two columns in the `product-details` block, with `Field` and `Value` as the header row. Supported fields are `name`, `subtitle`, `price`, `discounted-price`, `currency` (ISO 4217 code, such as `INR`), `discount-percent`, `warranty`, `in-the-box`, and `features`. Author `features` as a bulleted list in its value cell. Add product images as `image`, `image1`, `image2`, and so on in this block; the PLP, PDP, and related-product cards load images from these authored rows, not from `query-index.json`. For example, set `price` to `129999`, `discounted-price` to `119999`, and `discount-percent` to `8`. Product identity and category-based listing filters continue to use `query-index.json`.
+
 ## Environments
 - Preview: https://main--ecommerce-eds--SurenBabu02.aem.page/
 - Live: https://main--ecommerce-eds--SurenBabu02.aem.live/

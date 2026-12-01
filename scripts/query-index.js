@@ -118,14 +118,11 @@ function normalizeProductRecords(rows, indexName) {
     const category = String(entry.category || '').trim();
     const price = Number(String(entry.price || '').replace(/,/g, ''));
     const featured = Number(entry.featured);
-    const imageFields = Object.entries(entry)
-      .filter(([field, value]) => /^image\d*$/i.test(field) && hasValue(value))
-      .sort(([fieldA], [fieldB]) => {
-        const orderA = Number(fieldA.match(/\d+$/)?.[0] || 1);
-        const orderB = Number(fieldB.match(/\d+$/)?.[0] || 1);
-        return orderA - orderB;
-      });
-    const images = [...new Set(imageFields.map(([, value]) => String(value).trim()))];
+    const productFields = Object.fromEntries(
+      Object.entries(entry).filter(([field]) => (
+        !/^image\d*$/i.test(field) && field.toLowerCase() !== 'og:image'
+      )),
+    );
     const indexedTitle = String(entry['product-title'] || entry.productTitle || entry.title || '')
       .trim();
     const title = indexedTitle.split(/\s+[–—]\s+/)[0].trim();
@@ -141,7 +138,6 @@ function normalizeProductRecords(rows, indexName) {
     if (!category) missing.push('category');
     if (!Number.isFinite(price) || price < 0) missing.push('price');
     if (!Number.isFinite(featured)) missing.push('featured');
-    if (images.length === 0) missing.push('image');
     if (missing.length > 0) {
       // eslint-disable-next-line no-console
       console.warn(`Skipping incomplete product "${path}" from ${indexName}: missing ${missing.join(', ')}.`);
@@ -149,7 +145,7 @@ function normalizeProductRecords(rows, indexName) {
     }
 
     records.push({
-      ...entry,
+      ...productFields,
       id,
       path,
       productSlug,
@@ -161,8 +157,8 @@ function normalizeProductRecords(rows, indexName) {
       category,
       price,
       featured,
-      images,
-      image: images[0],
+      images: [],
+      image: '',
     });
   });
 

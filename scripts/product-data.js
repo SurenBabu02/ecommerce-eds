@@ -120,7 +120,18 @@ export default async function fetchProductsByIds(productIds) {
   if (requestedIds.size === 0) return new Map();
 
   const indexedProducts = await getIndexedProductRecords();
-  return new Map(indexedProducts
-    .filter((product) => requestedIds.has(product.id))
-    .map((product) => [product.id, product]));
+  const products = indexedProducts.filter((product) => requestedIds.has(product.id));
+  const productsWithImages = await Promise.all(products.map(async (product) => {
+    try {
+      const images = await fetchAuthoredProductImages(product);
+      if (images.length === 0) return product;
+      const [image] = images;
+      return { ...product, images, image };
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error(`Unable to load authored images for ${product.title}.`, error);
+      return product;
+    }
+  }));
+  return new Map(productsWithImages.map((product) => [product.id, product]));
 }

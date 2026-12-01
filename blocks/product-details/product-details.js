@@ -2,6 +2,7 @@ import { addToCart as addProductToCart } from '../../scripts/cart.js';
 import { getWishlist, toggleWishlist } from '../../scripts/account.js';
 import { createBreadcrumb, updatePageBreadcrumb } from '../../scripts/breadcrumb.js';
 import {
+  fetchAuthoredProductImages,
   getAuthoredProductImages,
   getProductDetailsPath,
   getProductSlug,
@@ -9,7 +10,17 @@ import {
 import { getIndexedProductPaths, getIndexedProductRecords } from '../../scripts/query-index.js';
 
 const PRODUCT_PLACEHOLDER = '/blocks/product-listing/images/product-placeholder.svg';
-const PRODUCT_IMAGE_FIELD = /^image\d*$/i;
+const AUTHORED_PRODUCT_FIELDS = {
+  name: 'title',
+  subtitle: 'description',
+  price: 'price',
+  'discounted-price': 'discountedPrice',
+  currency: 'currency',
+  'discount-percent': 'discountPercent',
+  warranty: 'warranty',
+  'in-the-box': 'inTheBox',
+  features: 'features',
+};
 const FOOTWEAR_SIZES = ['3', '4', '5', '6', '7', '8', '9', '10', '11'];
 const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL'];
 let sizeSelectorId = 0;
@@ -36,21 +47,6 @@ function createWishlistIcon() {
   return icon;
 }
 
-function getProductImages(product, assetBaseUrl) {
-  const imageFields = Object.entries(product)
-    .filter(([field]) => PRODUCT_IMAGE_FIELD.test(field))
-    .sort(([fieldA], [fieldB]) => {
-      const orderA = Number(fieldA.match(/\d+$/)?.[0] || 1);
-      const orderB = Number(fieldB.match(/\d+$/)?.[0] || 1);
-      return orderA - orderB;
-    });
-  const images = [...new Set(imageFields
-    .map(([, value]) => String(value || '').trim())
-    .filter(Boolean)
-    .map((imagePath) => new URL(imagePath, assetBaseUrl).href))];
-  return images.length ? images : [PRODUCT_PLACEHOLDER];
-}
-
 function setProductImage(image, imageUrl, alt) {
   const placeholderUrl = new URL(PRODUCT_PLACEHOLDER, window.location.origin).href;
   image.alt = alt;
@@ -60,12 +56,70 @@ function setProductImage(image, imageUrl, alt) {
   image.src = imageUrl;
 }
 
-function formatPrice(price) {
+function formatPrice(price, currency = 'USD') {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: 'USD',
+    currency,
     maximumFractionDigits: 0,
   }).format(Number(price));
+}
+
+function getAuthoredProductDetails(block) {
+  const details = {};
+  [...block.children].forEach((row) => {
+    const cells = [...row.children];
+    const field = cells[0]?.textContent.trim().toLowerCase();
+    const property = AUTHORED_PRODUCT_FIELDS[field];
+    if (!property || !cells[1] || field === 'field' || field === 'value') return;
+
+    if (property === 'features') {
+      const features = [...cells[1].querySelectorAll('li')]
+        .map((item) => item.textContent.trim())
+        .filter(Boolean);
+      if (features.length) details.features = features;
+      return;
+    }
+
+    const value = cells[1].textContent.trim();
+    if (!value) return;
+
+    if (property === 'price' || property === 'discountedPrice') {
+      const price = Number(value.replace(/,/g, ''));
+      if (!Number.isFinite(price) || price < 0) {
+        // eslint-disable-next-line no-console
+        console.warn(`Ignoring invalid authored product ${field}.`);
+        return;
+      }
+      details[property] = price;
+      return;
+    }
+
+    if (property === 'discountPercent') {
+      const discountPercent = Number(value.replace(/%$/, ''));
+      if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+        // eslint-disable-next-line no-console
+        console.warn('Ignoring invalid authored product discount-percent.');
+        return;
+      }
+      details[property] = discountPercent;
+      return;
+    }
+
+    if (property === 'currency') {
+      try {
+        details.currency = new Intl.NumberFormat(
+          'en-US',
+          { style: 'currency', currency: value },
+        ).resolvedOptions().currency;
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.warn('Ignoring invalid authored product currency.', error);
+      }
+      return;
+    }
+    details[property] = value;
+  });
+  return details;
 }
 
 function getProductSizeOptions(product) {
@@ -272,14 +326,13 @@ function createProductPage(
   block,
   product,
   relatedProducts,
-  assetBaseUrl,
   indexedProductPaths,
   authoredImageUrls,
 ) {
   const title = String(product.title || 'Product');
   const imageUrls = authoredImageUrls.length
     ? authoredImageUrls
-    : getProductImages(product, assetBaseUrl);
+    : [PRODUCT_PLACEHOLDER];
   if (authoredImageUrls.length) {
     const [firstImageUrl] = authoredImageUrls;
     product.images = authoredImageUrls;
@@ -330,11 +383,47 @@ function createProductPage(
     createElement('span', 'pdp-stars', '★★★★★'),
     createElement('span', 'pdp-review-count', '(120 reviews)'),
   );
+  const currency = String(product.currency || 'USD').toUpperCase();
+  const discountedPrice = Number(product.discountedPrice);
+  const hasDiscount = Number.isFinite(discountedPrice)
+    && discountedPrice >= 0
+    && discountedPrice < Number(product.price);
+  const purchasableProduct = hasDiscount
+    ? { ...product, price: discountedPrice }
+    : product;
+  const price = createElement('p', 'pdp-price');
+  price.append(createElement(
+    'span',
+    'pdp-current-price',
+    formatPrice(hasDiscount ? discountedPrice : product.price, currency),
+  ));
+  if (hasDiscount) {
+    price.append(
+      document.createTextNode(' '),
+      createElement('del', 'pdp-original-price', formatPrice(product.price, currency)),
+    );
+    if (Number.isFinite(Number(product.discountPercent))) {
+      price.append(createElement('span', 'pdp-discount-percent', ` ${product.discountPercent}% off`));
+    }
+  }
   info.append(
     rating,
-    createElement('p', 'pdp-price', formatPrice(product.price)),
+    price,
     createElement('p', 'pdp-description', product.description || 'Product description is not available.'),
   );
+  const features = Array.isArray(product.features)
+    ? product.features.map((feature) => String(feature).trim()).filter(Boolean)
+    : [];
+  if (features.length) {
+    const featuresSection = createElement('section', 'pdp-features');
+    featuresSection.append(createElement('h2', 'pdp-features-title', 'Features'));
+    const featureList = createElement('ul', 'pdp-features-list');
+    features.forEach((feature) => {
+      featureList.append(createElement('li', '', feature));
+    });
+    featuresSection.append(featureList);
+    info.append(featuresSection);
+  }
 
   const quantityLabel = createElement('label', 'pdp-quantity-label', 'Quantity');
   const quantityInput = document.createElement('input');
@@ -385,7 +474,7 @@ function createProductPage(
       quantityInput.focus();
       return;
     }
-    addToCart(product, requestedQuantity, cartStatus, selectedSize);
+    addToCart(purchasableProduct, requestedQuantity, cartStatus, selectedSize);
   });
 
   const wishlist = createElement('button', 'wishlist-link', 'Add to Wishlist');
@@ -408,7 +497,7 @@ function createProductPage(
   }
   wishlist.addEventListener('click', () => {
     try {
-      const isSaved = toggleWishlist(product);
+      const isSaved = toggleWishlist(purchasableProduct);
       updateWishlistButton(isSaved);
       wishlistStatus.textContent = isSaved
         ? `${product.title} saved to your wishlist.`
@@ -442,6 +531,10 @@ function createProductPage(
     ['Brand', product.brand],
     ['Category', product.category],
     ['Product ID', product.id],
+    ['Availability', product.availability],
+    ['SKU', product.sku],
+    ['Warranty', product.warranty],
+    ['In the box', product.inTheBox],
   ].forEach(([label, value]) => {
     if (!value) return;
     specificationList.append(
@@ -469,7 +562,7 @@ function createProductPage(
   const relatedGrid = createElement('div', 'related-grid');
   relatedProducts.forEach((relatedProduct) => {
     const article = createElement('article', 'related-card');
-    const relatedImages = getProductImages(relatedProduct, assetBaseUrl);
+    const relatedImages = [PRODUCT_PLACEHOLDER];
     const relatedLink = createProductLink(
       relatedProduct,
       relatedImages[0],
@@ -477,6 +570,18 @@ function createProductPage(
     );
     const relatedImage = relatedLink.querySelector('img');
     startImageCarouselOnHover(article, relatedImage, relatedImages, relatedProduct.title);
+    fetchAuthoredProductImages(relatedProduct).then((authoredRelatedImages) => {
+      if (authoredRelatedImages.length === 0) return;
+      const [firstAuthoredRelatedImage] = authoredRelatedImages;
+      relatedImages.splice(0, relatedImages.length, ...authoredRelatedImages);
+      relatedProduct.images = authoredRelatedImages;
+      relatedProduct.image = firstAuthoredRelatedImage;
+      relatedImage.src = firstAuthoredRelatedImage;
+      relatedImage.alt = relatedProduct.title;
+    }).catch((error) => {
+      // eslint-disable-next-line no-console
+      console.error(`Unable to load authored images for ${relatedProduct.title}.`, error);
+    });
     article.append(relatedLink);
     const relatedSizes = getProductSizeOptions(relatedProduct);
     const actions = createElement('div', 'related-card-actions');
@@ -553,6 +658,7 @@ function createProductPage(
 
 export default async function decorate(block) {
   const authoredImageUrls = getAuthoredProductImages(block, window.location.href);
+  const authoredProductDetails = getAuthoredProductDetails(block);
   const params = new URLSearchParams(window.location.search);
   const productRoute = window.location.pathname.match(/^\/pages\/products\/(.+?)\/?$/)?.[1];
   const routeSegments = productRoute?.split('/').filter(Boolean) || [];
@@ -573,13 +679,18 @@ export default async function decorate(block) {
     }
 
     const indexedProducts = await getIndexedProductRecords();
-    const product = productSlug
+    const indexedProduct = productSlug
       ? getProductBySlug(indexedProducts, productSlug, categorySlug)
       : indexedProducts.find((row) => row.id === productId);
-    if (!product) {
+    if (!indexedProduct) {
       const identifier = productSlug ? `slug "${productSlug}"` : `ID "${productId}"`;
       throw new Error(`Product with ${identifier} is missing or incomplete in query-index.json.`);
     }
+    const product = {
+      ...indexedProduct,
+      ...authoredProductDetails,
+      name: authoredProductDetails.title || indexedProduct.name,
+    };
 
     const productCategory = String(product.categorySlug || '').trim().toLowerCase();
     const relatedProducts = indexedProducts
@@ -595,7 +706,6 @@ export default async function decorate(block) {
       block,
       product,
       relatedProducts,
-      new URL('/', window.location.origin),
       indexedProductPaths,
       authoredImageUrls,
     );
