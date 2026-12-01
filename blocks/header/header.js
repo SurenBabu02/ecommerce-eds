@@ -1,4 +1,4 @@
-import { decorateIcons, getMetadata } from '../../scripts/aem.js';
+import { getMetadata } from '../../scripts/aem.js';
 import { CART_CHANGE_EVENT, CART_STORAGE_KEY, getCartCount } from '../../scripts/cart.js';
 import getIndexedCategoryPaths from '../../scripts/query-index.js';
 import { loadFragment } from '../fragment/fragment.js';
@@ -97,15 +97,76 @@ function toggleMenu(nav, navSections, forceExpanded = null) {
   button.setAttribute('aria-label', expanded ? 'Open navigation' : 'Close navigation');
 }
 
-function createToolLink(name, label, href) {
+function removeEmptyImageParagraph(image) {
+  const paragraph = image.closest('p');
+  let parent = image.parentElement;
+  image.remove();
+
+  if (parent?.tagName === 'PICTURE' && !parent.querySelector('img')) {
+    const { parentElement } = parent;
+    parent.remove();
+    parent = parentElement;
+  }
+
+  while (parent && parent !== paragraph
+    && parent.children.length === 0
+    && !parent.textContent.trim()) {
+    const { parentElement } = parent;
+    parent.remove();
+    parent = parentElement;
+  }
+
+  if (paragraph && paragraph.children.length === 0 && !paragraph.textContent.trim()) {
+    paragraph.remove();
+  }
+}
+
+function getAuthoredNavImage(nav, labels, iconLabel) {
+  const expectedLabels = new Set(labels);
+  const matches = [...nav.querySelectorAll('img')].filter((image) => (
+    expectedLabels.has(image.alt.trim().toLowerCase())
+  ));
+  if (matches.length > 1) {
+    // eslint-disable-next-line no-console
+    console.warn(`Multiple DA-authored ${iconLabel} images found in /nav; using the first.`);
+  }
+  const [image] = matches;
+  if (!image) {
+    // eslint-disable-next-line no-console
+    console.warn(`No DA-authored ${iconLabel} image found in /nav. Add an image with alt text "${labels[0]}".`);
+    return null;
+  }
+
+  image.alt = '';
+  removeEmptyImageParagraph(image);
+  return image;
+}
+
+function removeAuthoredIconTokens(nav) {
+  nav.querySelectorAll('span.icon').forEach((icon) => {
+    const paragraph = icon.parentElement;
+    icon.remove();
+    if (paragraph?.tagName === 'P'
+      && paragraph.children.length === 0
+      && !paragraph.textContent.trim()) {
+      paragraph.remove();
+    }
+  });
+}
+
+function setToolImage(link, image) {
+  if (!image || link.contains(image)) return;
+  const existingImage = link.querySelector('img');
+  if (existingImage) existingImage.replaceWith(image);
+  else link.prepend(image);
+}
+
+function createToolLink(name, label, href, image) {
   const link = document.createElement('a');
   link.className = `nav-tool-link nav-tool-${name}`;
   link.href = href;
   link.setAttribute('aria-label', label);
-
-  const icon = document.createElement('span');
-  icon.className = `icon icon-${name}`;
-  link.append(icon);
+  if (image) link.append(image);
 
   const linkLabel = document.createElement('span');
   linkLabel.className = 'nav-tool-label';
@@ -114,10 +175,8 @@ function createToolLink(name, label, href) {
   return link;
 }
 
-function createSearchToggle(tools, content) {
-  const searchIcon = tools.querySelector('.icon-search');
+function createSearchToggle(tools, content, searchImage) {
   const existingToggle = tools.querySelector('.nav-tool-search');
-  const existingLink = searchIcon?.closest('a');
   const toggle = document.createElement('button');
   toggle.className = 'nav-tool-link nav-tool-search';
   toggle.type = 'button';
@@ -125,22 +184,17 @@ function createSearchToggle(tools, content) {
   toggle.setAttribute('aria-expanded', 'false');
   toggle.setAttribute('aria-controls', 'header-search-form');
 
-  if (searchIcon) {
-    toggle.append(searchIcon);
-  } else {
-    const icon = document.createElement('span');
-    icon.className = 'icon icon-search';
-    toggle.append(icon);
+  if (searchImage) {
+    toggle.append(searchImage);
   }
 
   if (existingToggle) existingToggle.replaceWith(toggle);
-  else if (existingLink) existingLink.replaceWith(toggle);
   else content.append(toggle);
 
   return toggle;
 }
 
-function createSearchForm() {
+function createSearchForm(searchImage) {
   const form = document.createElement('form');
   form.className = 'nav-search-form';
   form.id = 'header-search-form';
@@ -152,9 +206,7 @@ function createSearchForm() {
   button.className = 'nav-search-button';
   button.type = 'submit';
   button.setAttribute('aria-label', 'Search');
-  const icon = document.createElement('span');
-  icon.className = 'icon icon-search';
-  button.append(icon);
+  if (searchImage) button.append(searchImage.cloneNode(true));
 
   const input = document.createElement('input');
   input.className = 'nav-search-input';
@@ -182,21 +234,35 @@ function decorateNavTools(nav) {
   }
 
   const content = tools.querySelector('.default-content-wrapper') || tools;
-  const searchToggle = createSearchToggle(tools, content);
+  const searchImage = getAuthoredNavImage(nav, ['search', 'search icon'], 'search');
+  const profileImage = getAuthoredNavImage(
+    nav,
+    ['profile', 'profile icon', 'account', 'account icon', 'my account', 'my account icon'],
+    'profile',
+  );
+  const cartImage = getAuthoredNavImage(
+    nav,
+    ['cart', 'cart icon', 'shopping cart'],
+    'cart',
+  );
+  removeAuthoredIconTokens(nav);
+  const searchToggle = createSearchToggle(tools, content, searchImage);
 
   let accountLink = tools.querySelector('.nav-tool-account');
   if (!accountLink) {
-    accountLink = createToolLink('account', 'My account', '/pages/account');
+    accountLink = createToolLink('account', 'My account', '/pages/account', profileImage);
     content.append(accountLink);
   }
+  setToolImage(accountLink, profileImage);
   accountLink.href = '/pages/account';
   accountLink.setAttribute('aria-label', 'My account');
 
   let cartLink = tools.querySelector('.nav-tool-cart');
   if (!cartLink) {
-    cartLink = createToolLink('cart', 'Cart', '/pages/cart');
+    cartLink = createToolLink('cart', 'Cart', '/pages/cart', cartImage);
     content.append(cartLink);
   }
+  setToolImage(cartLink, cartImage);
   cartLink.href = '/pages/cart';
   let cartCount = cartLink.querySelector('.nav-tool-cart-count');
   if (!cartCount) {
@@ -205,6 +271,8 @@ function decorateNavTools(nav) {
     cartCount.setAttribute('aria-hidden', 'true');
     cartLink.append(cartCount);
   }
+
+  content.append(searchToggle, accountLink, cartLink);
 
   const updateCartCount = () => {
     try {
@@ -226,7 +294,6 @@ function decorateNavTools(nav) {
     if (event.key === CART_STORAGE_KEY || event.key === null) updateCartCount();
   });
 
-  decorateIcons(tools);
   return searchToggle;
 }
 
@@ -283,8 +350,8 @@ export default async function decorate(block) {
   }
 
   const searchToggle = decorateNavTools(nav);
-  const searchForm = createSearchForm();
-  decorateIcons(searchForm);
+  const searchImage = searchToggle.querySelector('img');
+  const searchForm = createSearchForm(searchImage);
   nav.append(searchForm);
 
   const navSections = nav.querySelector('.nav-sections');

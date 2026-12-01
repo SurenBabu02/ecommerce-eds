@@ -317,9 +317,18 @@ header nav .nav-tool-link:hover {
   background-color: var(--light-color);
 }
 
-header nav .nav-tool-link .icon {
+header nav .nav-tool-link > img {
+  display: block;
   width: 20px;
   height: 20px;
+  object-fit: contain;
+}
+
+header nav .nav-search-button > img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
 }
 
 header nav .nav-tool-label {
@@ -476,17 +485,6 @@ header nav .nav-tool-link:focus-visible {
     outline-offset: -4px;
   }
 
-  header nav .nav-search-button .icon,
-  header nav .nav-search-button .icon img {
-    display: block;
-    width: 20px;
-    height: 20px;
-  }
-
-  header nav .nav-search-button .icon img {
-    opacity: 0.6;
-  }
-
   header nav .nav-search-input {
     box-sizing: border-box;
     flex: 1 1 auto;
@@ -538,13 +536,6 @@ header nav .nav-tool-link:focus-visible {
     background: transparent;
     color: var(--neutral-muted-color);
     cursor: pointer;
-  }
-
-  header nav.nav-search-open .nav-search-button .icon,
-  header nav.nav-search-open .nav-search-button .icon img {
-    display: block;
-    width: 20px;
-    height: 20px;
   }
 
   header nav.nav-search-open .nav-search-input {
