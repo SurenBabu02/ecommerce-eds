@@ -66,7 +66,7 @@ function createSocialLinks(links) {
 export default async function decorate(block) {
   const footerMeta = getMetadata('footer');
   const footerPath = footerMeta ? new URL(footerMeta, window.location).pathname : '/footer';
-  const fragment = await loadFragment(footerPath);
+  const fragment = await loadFragment(footerPath, { shouldDecorate: false });
   const authoredLinks = [...fragment.querySelectorAll('a[href]')];
   const indexedCategoryPaths = await getIndexedCategoryPaths();
   const categoryLinks = ['Electronics', 'Fashion', 'Footwear', 'Accessories'].map((name) => {
